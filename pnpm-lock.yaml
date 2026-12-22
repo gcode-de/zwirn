@@ -30,6 +30,9 @@ importers:
       '@fontsource-variable/archivo':
         specifier: ^5.3.1
         version: 5.3.1
+      '@huggingface/tokenizers':
+        specifier: ^0.3.0
+        version: 0.3.0
       '@types/node':
         specifier: ^26.6.12
         version: 26.6.12
@@ -104,6 +107,9 @@ packages:
 
   '@fontsource-variable/archivo@5.3.1':
     resolution: {integrity: sha512-kslyKExv7f1/M2puYDcNKh7cqWIBkkjKguP4cX2luuXuAW4Ogzz9DFvm6g8p92sozdTBUaxum0KNyrLvZt+DYg==}
+
+  '@huggingface/tokenizers@0.3.0':
+    resolution: {integrity: sha512-QcDF5ptcpX7hy2UBY2cMfNXnixwlvnIfEb8KQQU+UrrpPJZ9DCCuD5aBYfhrAQB0Q/IL7R3aOOXKoCWEUUJkUA==}
 
   '@img/colour@1.1.0':
     resolution: {integrity: sha512-Td76q7j57o/tLVdgS746cYARfSyxk8iEfRxewL9h4OMzYhbW4TAcppl0mT4eyqXddh6L/jwoM75mo7ixa/pCeQ==}
@@ -1062,6 +1068,8 @@ snapshots:
       glob: 14.0.9
 
   '@fontsource-variable/archivo@5.3.1': {}
+
+  '@huggingface/tokenizers@0.3.0': {}
 
   '@img/colour@1.1.0': {}
 

@@ -69,7 +69,7 @@ export function colorName(hex: string): ColorName {
   }
   if (h >= 95 && h < 135 && c < 0.12 && l < 0.66) return 'oliv';
   if (h >= 28 && h < 75 && c < 0.1 && l < 0.6) return 'braun';
-  if (h < 12 || h >= 340) return l > 0.68 ? 'rosa' : l < 0.42 ? 'weinrot' : 'rot';
+  if (h < 12 || h >= 340) return l > 0.68 || (l > 0.48 && c > 0.15) ? 'rosa' : l < 0.42 ? 'weinrot' : 'rot';
   if (h < 40) return l > 0.74 ? 'rosa' : l < 0.4 ? (c < 0.06 ? 'braun' : 'weinrot') : 'rot';
   if (h < 75) return l < 0.52 ? 'braun' : 'orange';
   if (h < 112) return 'gelb';
