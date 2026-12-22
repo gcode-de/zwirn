@@ -1,0 +1,8 @@
+node_modules/
+dist/
+dist-demo/
+data/
+models/
+*.log
+.DS_Store
+.env

@@ -1,0 +1,149 @@
+// Builds outfits from a wardrobe: enumerate, score, then pick a varied top list.
+import { info, warmthOf, type Piece, type Slot, type TypeId } from './catalog.ts';
+import { OCCASIONS, pairScorer, scoreOutfit, warmthNeed, type Context, type PairFn, type Reason } from './score.ts';
+
+export interface Outfit { pieces: Piece[]; score: number; reasons: Reason[] }
+
+/** From here on an outfit counts as good. */
+export const GOOD = 70;
+
+export const outfitKey = (ids: string[]) => [...ids].sort().join('+');
+
+type BySlot = Record<Slot, Piece[]>;
+export function bySlot(pieces: Piece[]): BySlot {
+  const out: BySlot = { top: [], mid: [], jacket: [], bottom: [], shoes: [], glasses: [], extra: [] };
+  for (const p of pieces) out[info(p).slot].push(p);
+  return out;
+}
+
+const allowed = (p: Piece, ctx: Context) => {
+  const o = ctx.occasion && OCCASIONS[ctx.occasion];
+  return !o || !(o.avoid?.includes(p.type) || (o.types && !o.types.includes(p.type)));
+};
+
+// Knitwear and sweaters work alone; an open cardigan needs something underneath.
+const standsAlone = (t: TypeId) => t !== 'cardigan';
+const goesUnder = (top: TypeId, mid: TypeId) => top !== 'tanktop' && (mid === 'cardigan' ? top !== 'polo' && top !== 'kurzarmhemd' : top === 'hemd');
+
+export interface GenerateOptions {
+  ctx?: Context;
+  /** Pieces that must be part of every outfit */
+  fixed?: string[];
+  /** Drop everything below this score */
+  minScore?: number;
+  pair?: PairFn;
+  /** Upper body combinations to consider, best first */
+  stacks?: number;
+}
+
+/** Every outfit worth showing, best first. Accessories are left to `addAccessories`. */
+export function generate(wardrobe: Piece[], { ctx = {}, fixed = [], minScore = 0, pair = pairScorer(ctx.taste), stacks = 700 }: GenerateOptions = {}): Outfit[] {
+  const must = new Set(fixed);
+  const core = wardrobe.filter((p) => must.has(p.id) || allowed(p, ctx));
+  const s = bySlot(core);
+  const pick = (slot: Slot) => {
+    const locked = s[slot].filter((p) => must.has(p.id));
+    return locked.length ? locked : s[slot];
+  };
+  const lockedSlots = new Set(core.filter((p) => must.has(p.id)).map((p) => info(p).slot));
+
+  // Temperature decides which layers are worth trying at all
+  const tMax = ctx.tMax ?? ctx.tMin, tMin = ctx.tMin ?? ctx.tMax;
+  const needLow = tMin === undefined ? undefined : warmthNeed(tMin + ((tMax ?? tMin) - tMin) / 3);
+  const wearable = (parts: Piece[]) => {
+    if (needLow === undefined) return true;
+    const w = parts.reduce((a, p) => a + warmthOf(p), 0);
+    return w >= needLow - 3.6 && w <= needLow + 3.5;
+  };
+
+  const upper: Piece[][] = [];
+  const push = (parts: Piece[]) => {
+    for (const slot of ['top', 'mid', 'jacket'] as const) if (lockedSlots.has(slot) && !parts.some((p) => info(p).slot === slot)) return;
+    if (must.size || wearable(parts)) upper.push(parts);
+  };
+  const cores: Piece[][] = [];
+  for (const top of pick('top')) cores.push([top]);
+  for (const mid of pick('mid')) {
+    if (standsAlone(mid.type)) cores.push([mid]);
+    for (const top of pick('top')) if (goesUnder(top.type, mid.type) || (must.has(top.id) && must.has(mid.id))) cores.push([top, mid]);
+  }
+  for (const c of cores) {
+    push(c);
+    for (const j of pick('jacket')) push([...c, j]);
+  }
+
+  // Keep big wardrobes fast: only the best upper halves meet trousers and shoes
+  const halves = upper.length <= stacks ? upper : upper
+    .map((parts) => ({ parts, score: scoreOutfit(parts, ctx, pair).score }))
+    .sort((a, b) => b.score - a.score).slice(0, stacks).map((x) => x.parts);
+
+  const out: Outfit[] = [];
+  for (const bottom of pick('bottom')) {
+    for (const shoes of pick('shoes')) {
+      if (pair(bottom, shoes).rule < -0.75 && !(must.has(bottom.id) && must.has(shoes.id))) continue;
+      for (const parts of halves) {
+        const pieces = [...parts, bottom, shoes];
+        const r = scoreOutfit(pieces, ctx, pair);
+        if (r.score >= minScore) out.push({ pieces, ...r });
+      }
+    }
+  }
+  return out.sort((a, b) => b.score - a.score);
+}
+
+/** Adds sunglasses when it is warm and dry, and a fixed extra if asked for. */
+export function addAccessories(outfit: Outfit, wardrobe: Piece[], ctx: Context = {}, fixed: string[] = []): Outfit {
+  const s = bySlot(wardrobe);
+  const pair = pairScorer(ctx.taste);
+  const pieces = [...outfit.pieces];
+  const best = (list: Piece[]) => list.map((p) => ({ p, v: pieces.reduce((a, q) => a + pair(p, q).color + pair(p, q).rule, 0) })).sort((a, b) => b.v - a.v)[0]?.p;
+  const locked = wardrobe.filter((p) => fixed.includes(p.id) && ['glasses', 'extra'].includes(info(p).slot));
+  pieces.push(...locked);
+  if (!locked.some((p) => info(p).slot === 'glasses') && !ctx.rain && (ctx.tMax ?? 20) >= 15) {
+    const g = best(s.glasses);
+    if (g) pieces.push(g);
+  }
+  return { ...outfit, pieces };
+}
+
+/** Best outfits that also differ from each other. */
+export function diverse(list: Outfit[], n: number, overlap = 22): Outfit[] {
+  const pool = list.slice(0, 1500);
+  const chosen: Outfit[] = [];
+  while (chosen.length < n && pool.length) {
+    let bestI = 0, best = -Infinity;
+    for (let i = 0; i < pool.length; i++) {
+      let v = pool[i].score;
+      for (let k = 0; k < chosen.length; k++) {
+        const shared = pool[i].pieces.filter((p) => chosen[k].pieces.includes(p)).length;
+        v -= (overlap * shared) / Math.max(pool[i].pieces.length, chosen[k].pieces.length);
+      }
+      if (v > best) [best, bestI] = [v, i];
+    }
+    chosen.push(...pool.splice(bestI, 1));
+  }
+  return chosen;
+}
+
+/** For every piece of one slot: how good does the best outfit get if it joins the fixed ones? */
+export function rankPartners(wardrobe: Piece[], fixed: Piece[], slot: Slot, ctx: Context = {}): { piece: Piece; score: number }[] {
+  const pair = pairScorer(ctx.taste);
+  const others = fixed.filter((p) => info(p).slot !== slot);
+  return bySlot(wardrobe)[slot]
+    .map((piece) => ({ piece, score: others.length ? scoreOutfit([...others, piece], ctx, pair).score : 0 }))
+    .sort((a, b) => b.score - a.score);
+}
+
+/** Turns thumbs up and down on outfits into a leaning for each pair of pieces. */
+export function learnTaste(ratings: { ids: string[]; value: 1 | -1 }[]): Map<string, number> {
+  const m = new Map<string, number>();
+  for (const { ids, value } of ratings) {
+    // A dislike says less about each single pair than a like does
+    const step = value > 0 ? 0.3 : -0.25;
+    for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) {
+      const k = ids[i] < ids[j] ? `${ids[i]}|${ids[j]}` : `${ids[j]}|${ids[i]}`;
+      m.set(k, Math.max(-1, Math.min(1, (m.get(k) ?? 0) + step)));
+    }
+  }
+  return m;
+}

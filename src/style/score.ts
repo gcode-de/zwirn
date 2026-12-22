@@ -1,0 +1,409 @@
+// Scores an outfit from 0 to 100 and says why, in words a person would use.
+import { formalityOf, info, rainproof, warmthOf, type Piece, type StyleTag, type TypeId } from './catalog.ts';
+import { colorDistance, colorName, hueDistance, isNeutral, lch, type ColorName } from './color.ts';
+
+export interface Reason { good: boolean; text: string; weight: number }
+
+export type OccasionId = 'alltag' | 'arbeit' | 'ausgehen' | 'feier' | 'sport' | 'strand' | 'wandern' | 'zuhause';
+
+export interface Occasion {
+  label: string;
+  /** Formality that fits without question */
+  min: number;
+  max: number;
+  types?: TypeId[];
+  avoid?: TypeId[];
+}
+
+export const OCCASIONS: Record<OccasionId, Occasion> = {
+  alltag: { label: 'Alltag', min: 1.7, max: 3.3, avoid: ['sportshorts', 'badehose', 'wanderschuhe'] },
+  arbeit: { label: 'Arbeit', min: 2.4, max: 3.9, avoid: ['tanktop', 'jogginghose', 'sportshorts', 'badehose', 'shorts', 'jeansshorts', 'sandalen', 'laufschuhe', 'wanderschuhe', 'cap'] },
+  ausgehen: { label: 'Ausgehen', min: 2.4, max: 3.8, avoid: ['tanktop', 'jogginghose', 'sportshorts', 'badehose', 'laufschuhe', 'wanderschuhe', 'sandalen'] },
+  feier: { label: 'Feier', min: 3.3, max: 5, avoid: ['tanktop', 'hoodie', 'sweatshirt', 'jogginghose', 'sportshorts', 'badehose', 'shorts', 'jeansshorts', 'laufschuhe', 'wanderschuhe', 'sandalen', 'cap', 'regenjacke'] },
+  sport: { label: 'Sport', min: 1, max: 1.8, types: ['laufschuhe', 'sportshorts', 'jogginghose', 'tshirt', 'tanktop', 'longsleeve', 'hoodie', 'sweatshirt', 'regenjacke', 'cap', 'sneaker'] },
+  strand: { label: 'Strand', min: 1, max: 2.6, types: ['badehose', 'sportshorts', 'shorts', 'jeansshorts', 'tshirt', 'tanktop', 'kurzarmhemd', 'polo', 'hoodie', 'sweatshirt', 'sandalen', 'sneaker', 'loafer', 'sonnenbrille', 'cap', 'overshirt'] },
+  wandern: { label: 'Wandern', min: 1, max: 2.2, types: ['wanderschuhe', 'boots', 'laufschuhe', 'sneaker', 'tshirt', 'longsleeve', 'tanktop', 'hoodie', 'sweatshirt', 'pullover', 'regenjacke', 'winterjacke', 'uebergangsjacke', 'steppweste', 'shorts', 'sportshorts', 'jogginghose', 'chino', 'cap', 'muetze', 'sonnenbrille'] },
+  zuhause: { label: 'Zuhause', min: 1, max: 2.4 },
+};
+
+export interface Context {
+  occasion?: OccasionId;
+  tMin?: number;
+  tMax?: number;
+  rain?: boolean;
+  /** Preferred styles from the settings */
+  styles?: StyleTag[];
+  /** Learned from thumbs up and down, key from pairKey(), roughly -1 to 1 */
+  taste?: ReadonlyMap<string, number>;
+}
+
+export const pairKey = (a: string, b: string) => (a < b ? `${a}|${b}` : `${b}|${a}`);
+
+// ---------- Colour ----------
+
+const pairOf = (a: ColorName, b: ColorName, x: ColorName, y: ColorName) => (a === x && b === y) || (a === y && b === x);
+
+/** [score, reason]. Curated pairs first, colour wheel for the rest. */
+function neutralPair(a: ColorName, b: ColorName): [number, string?] {
+  const p = (x: ColorName, y: ColorName) => pairOf(a, b, x, y);
+  if (p('navy', 'beige')) return [0.95, 'Navy und Beige sind ein sicherer Klassiker'];
+  if (p('navy', 'weiß')) return [0.9, 'Navy und Weiß wirkt frisch'];
+  if (p('navy', 'braun')) return [0.8, 'Braun wärmt Navy schön auf'];
+  if (p('navy', 'grau')) return [0.75, 'Navy und Grau passen ruhig zusammen'];
+  if (p('oliv', 'beige')) return [0.75, 'Oliv und Beige sind ein stimmiges Erdton-Paar'];
+  if (p('oliv', 'weiß')) return [0.75, 'Weiß macht Oliv frisch'];
+  if (p('oliv', 'schwarz')) return [0.65, 'Oliv und Schwarz wirkt reduziert'];
+  if (p('oliv', 'navy')) return [0.6];
+  if (p('oliv', 'braun')) return [0.6, 'Oliv und Braun bleiben in einer Erdton-Familie'];
+  if (p('oliv', 'grau')) return [0.4];
+  if (p('schwarz', 'weiß')) return [0.75, 'Schwarz und Weiß geben klaren Kontrast'];
+  if (p('schwarz', 'grau')) return [0.65, 'Schwarz und Grau sind schlicht und sicher'];
+  if (p('schwarz', 'beige')) return [0.6, 'Schwarz und Beige wirkt modern'];
+  if (p('schwarz', 'braun')) return [-0.3, 'Schwarz und Braun beißen sich leicht'];
+  if (p('schwarz', 'navy')) return [-0.15, 'Schwarz und Navy sind schwer zu unterscheiden'];
+  if (p('weiß', 'beige')) return [0.7, 'Weiß und Beige wirkt leicht und sommerlich'];
+  if (p('weiß', 'grau')) return [0.6];
+  if (p('weiß', 'braun')) return [0.65];
+  if (p('grau', 'beige')) return [0.3];
+  if (p('grau', 'braun')) return [0.3];
+  if (p('braun', 'beige')) return [0.7, 'Braun und Beige liegen Ton in Ton'];
+  return [0.4];
+}
+
+const isDenim = (p: Piece) => p.material === 'Denim' || p.type === 'jeans' || p.type === 'jeansjacke' || p.type === 'jeansshorts';
+const mainHex = (p: Piece) => p.colors[0]?.hex ?? '#8d9094';
+
+export function colorPair(a: Piece, b: Piece): [number, string?] {
+  const ha = mainHex(a), hb = mainHex(b);
+  const na = colorName(ha), nb = colorName(hb);
+  const x = lch(ha), y = lch(hb);
+  const dl = Math.abs(x.l - y.l);
+
+  // Blue denim behaves like a neutral
+  const denimA = isDenim(a) && x.h > 200 && x.h < 300, denimB = isDenim(b) && y.h > 200 && y.h < 300;
+  if (denimA && denimB) {
+    return dl < 0.1 ? [-0.7, 'Zweimal Denim im gleichen Ton wirkt wie ein Overall'] : [0.25, 'Denim auf Denim klappt, weil die Waschungen verschieden sind'];
+  }
+  if (denimA || denimB) {
+    const other = denimA ? nb : na;
+    if (other === 'weiß') return [0.9, 'Weiß zu Denim geht immer'];
+    if (other === 'grau' || other === 'beige' || other === 'braun' || other === 'oliv') return [0.75, `Denim und ${cap(other)} passen immer`];
+    if (other === 'schwarz') return [0.55];
+    if (other === 'navy' || other === 'blau') return dl > 0.18 ? [0.35] : [-0.1, 'Blau und Denim liegen zu nah beieinander'];
+    return [0.5];
+  }
+
+  const neutralA = isNeutral(ha), neutralB = isNeutral(hb);
+  if (na === nb) {
+    if (na === 'schwarz') return [0.55, 'Ganz in Schwarz wirkt entschieden'];
+    if (na === 'weiß') return [0.35];
+    if (dl > 0.12) return [0.6, `Zwei Töne ${cap(na)} ergeben einen Ton-in-Ton-Look`];
+    return neutralA ? [0.1] : [-0.35, `Zweimal fast das gleiche ${cap(na)} wirkt wie ein verfehltes Set`];
+  }
+  if (neutralA && neutralB) return neutralPair(na, nb);
+  if (neutralA || neutralB) {
+    const strong = (neutralA ? y : x).c;
+    const n = neutralA ? na : nb;
+    if (n === 'braun' && strong > 0.13) return [0.2];
+    return [strong > 0.16 ? 0.45 : 0.6, `${cap(neutralA ? nb : na)} bekommt mit ${cap(n)} einen ruhigen Partner`];
+  }
+  const dh = hueDistance(x.h, y.h);
+  const muted = (x.c + y.c) / 2 < 0.09;
+  if (dh < 28) return dl > 0.14 ? [0.5, 'Zwei Töne derselben Farbe'] : [-0.2, 'Die Farben sind fast, aber nicht ganz gleich'];
+  if (dh < 65) return [muted ? 0.35 : 0.1];
+  if (dh < 140) return muted ? [-0.05] : [-0.6, `${cap(na)} und ${cap(nb)} streiten um Aufmerksamkeit`];
+  return muted ? [0.4, 'Gedeckte Komplementärfarben, das sieht gewollt aus'] : [-0.25, 'Zwei kräftige Gegenfarben sind viel auf einmal'];
+}
+
+export const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+// ---------- Which types belong together ----------
+
+type Rule = [a: TypeId[], b: TypeId[], score: number, text?: string];
+const RULES: Rule[] = [
+  [['sakko'], ['tshirt'], 0.5, 'Sakko über T-Shirt ist der Kern von Smart Casual'],
+  [['sakko'], ['hemd'], 0.6, 'Sakko und Hemd gehören zusammen'],
+  [['sakko'], ['polo'], 0.3],
+  [['sakko'], ['pullover'], 0.5, 'Feinstrick unter dem Sakko wirkt souverän'],
+  [['sakko'], ['hoodie'], -0.5, 'Hoodie unter Sakko gelingt selten'],
+  [['sakko'], ['sweatshirt', 'tanktop'], -0.6, 'Das Oberteil ist zu sportlich fürs Sakko'],
+  [['sakko'], ['shorts', 'jeansshorts'], -0.95, 'Sakko und kurze Hose passen im Alltag nicht zusammen'],
+  [['sakko'], ['jogginghose', 'sportshorts', 'badehose'], -1.4, 'Sakko und Sporthose schließen sich aus'],
+  [['sakko', 'mantel'], ['laufschuhe', 'wanderschuhe', 'sandalen'], -1, 'Die Schuhe ziehen den Look nach unten'],
+  [['sakko'], ['jeans'], 0.35, 'Jeans nimmt dem Sakko die Strenge'],
+  [['sakko'], ['chino', 'stoffhose'], 0.45],
+  [['sakko'], ['sneaker'], 0.15],
+  [['sakko'], ['cap'], -0.7, 'Cap und Sakko widersprechen sich'],
+  [['jeansjacke'], ['chino'], 0.5, 'Jeansjacke zur Chino ist lässig und trotzdem aufgeräumt'],
+  [['jeansjacke'], ['tshirt', 'hoodie', 'sweatshirt', 'longsleeve'], 0.35],
+  [['jeansjacke'], ['stoffhose', 'schnuerschuhe'], -0.5, 'Jeansjacke ist dafür zu leger'],
+  [['jeansjacke'], ['hemd'], 0.1],
+  [['jeansjacke', 'bomberjacke', 'lederjacke'], ['jogginghose'], -0.1],
+  [['lederjacke'], ['jeans'], 0.5, 'Lederjacke und Jeans sind ein Klassiker'],
+  [['lederjacke'], ['boots'], 0.5, 'Boots greifen die Lederjacke auf'],
+  [['lederjacke'], ['shorts', 'jeansshorts', 'sandalen'], -0.8, 'Lederjacke und Sommerteile passen nicht zusammen'],
+  [['bomberjacke', 'uebergangsjacke'], ['chino', 'jeans'], 0.35],
+  [['bomberjacke'], ['stoffhose'], -0.1],
+  [['overshirt'], ['tshirt'], 0.5, 'Overshirt über T-Shirt gibt Tiefe ohne Aufwand'],
+  [['overshirt'], ['hemd', 'kurzarmhemd', 'polo'], -0.5, 'Zwei Kragen übereinander wirken unruhig'],
+  [['mantel'], ['pullover', 'hemd'], 0.45, 'Mantel und Strick oder Hemd ergeben eine klare Winterlinie'],
+  [['mantel'], ['shorts', 'jeansshorts', 'jogginghose', 'sportshorts', 'badehose'], -1.2, 'Mantel und diese Hose passen nicht zusammen'],
+  [['mantel'], ['sneaker'], 0.2],
+  [['mantel'], ['boots', 'schnuerschuhe'], 0.4],
+  [['winterjacke'], ['shorts', 'jeansshorts', 'sportshorts', 'badehose', 'sandalen'], -1.5, 'Winterjacke und Sommerteile schließen sich aus'],
+  [['steppweste'], ['hemd', 'pullover', 'longsleeve', 'hoodie'], 0.3],
+  [['steppweste'], ['tshirt', 'tanktop'], -0.2, 'Unter der Weste fehlen lange Ärmel'],
+  [['hemd'], ['chino'], 0.5, 'Hemd und Chino sind verlässlich Smart Casual'],
+  [['hemd'], ['stoffhose'], 0.5],
+  [['hemd'], ['jeans'], 0.35],
+  [['hemd'], ['shorts'], -0.15],
+  [['hemd'], ['jogginghose', 'sportshorts', 'badehose'], -1, 'Hemd und Sporthose passen nicht zusammen'],
+  [['hemd'], ['laufschuhe', 'wanderschuhe', 'sandalen'], -0.6, 'Zum Hemd wirken die Schuhe zu sportlich'],
+  [['hemd'], ['pullover', 'cardigan'], 0.45, 'Hemdkragen unterm Strick gibt Struktur'],
+  [['hemd', 'polo', 'kurzarmhemd'], ['hoodie', 'sweatshirt'], -0.45, 'Kragen unter dem Sweater wirkt gestopft'],
+  [['polo'], ['chino', 'shorts'], 0.45, 'Polo und Chino spielen in derselben Liga'],
+  [['polo'], ['jogginghose'], -0.4],
+  [['polo'], ['pullover', 'cardigan'], -0.1],
+  [['kurzarmhemd'], ['shorts', 'chino', 'jeansshorts'], 0.4, 'Kurzarmhemd passt zum Sommer-Look'],
+  [['tshirt'], ['jeans'], 0.4],
+  [['tshirt'], ['chino', 'shorts', 'jeansshorts'], 0.35],
+  [['tshirt'], ['stoffhose'], 0.2],
+  [['tshirt'], ['cardigan'], 0.35],
+  [['tshirt'], ['jogginghose', 'sportshorts'], 0.2],
+  [['tanktop'], ['jeans', 'chino', 'stoffhose'], -0.4, 'Tanktop zur langen Hose wirkt unfertig'],
+  [['tanktop'], ['shorts', 'sportshorts', 'badehose', 'jeansshorts'], 0.2],
+  [['hoodie', 'sweatshirt'], ['jeans', 'jogginghose'], 0.35],
+  [['hoodie', 'sweatshirt'], ['chino'], 0.2],
+  [['hoodie', 'sweatshirt'], ['stoffhose', 'schnuerschuhe', 'loafer'], -0.6, 'Sportliches Oberteil trifft auf elegante Teile'],
+  [['pullover', 'cardigan'], ['chino', 'jeans', 'stoffhose'], 0.4],
+  [['pullover', 'cardigan'], ['jogginghose', 'sportshorts', 'badehose'], -0.5],
+  [['jeans', 'chino'], ['sneaker'], 0.4],
+  [['jeans', 'chino'], ['boots'], 0.4, 'Boots geben der Hose einen sauberen Abschluss'],
+  [['chino', 'stoffhose'], ['loafer'], 0.5, 'Loafer heben die Hose eine Stufe an'],
+  [['jeans'], ['loafer'], 0.25],
+  [['chino', 'stoffhose'], ['schnuerschuhe'], 0.45],
+  [['jeans'], ['schnuerschuhe'], 0.05],
+  [['stoffhose'], ['sneaker'], 0.05],
+  [['stoffhose', 'chino'], ['laufschuhe', 'wanderschuhe'], -0.8, 'Laufschuhe zerstören die Linie der Hose'],
+  [['jeans'], ['laufschuhe', 'wanderschuhe'], -0.4, 'Sportschuhe wirken zur Jeans beiläufig'],
+  [['jeans', 'chino', 'stoffhose'], ['sandalen'], -0.6, 'Sandalen zur langen Hose sind heikel'],
+  [['shorts', 'jeansshorts'], ['sneaker'], 0.45],
+  [['shorts'], ['loafer'], 0.4, 'Loafer ohne sichtbare Socken machen Shorts erwachsen'],
+  [['shorts', 'jeansshorts', 'badehose'], ['sandalen'], 0.3],
+  [['shorts', 'jeansshorts', 'sportshorts', 'badehose'], ['boots', 'schnuerschuhe'], -0.9, 'Kurze Hose und schwere Schuhe passen nicht zusammen'],
+  [['jogginghose', 'sportshorts'], ['laufschuhe', 'sneaker'], 0.35],
+  [['jogginghose', 'sportshorts'], ['loafer', 'schnuerschuhe', 'boots'], -1, 'Sporthose und Lederschuhe passen nicht zusammen'],
+  [['badehose'], ['sneaker'], -0.2],
+  [['shorts', 'jeansshorts'], ['laufschuhe', 'wanderschuhe'], -0.3, 'Sportschuhe machen die Shorts zum Trainingsoutfit'],
+  [['winterjacke', 'bomberjacke', 'uebergangsjacke'], ['jogginghose'], -0.15],
+];
+
+const RULE_MAP = new Map<string, [number, string?]>();
+for (const [as, bs, score, text] of RULES) for (const a of as) for (const b of bs) RULE_MAP.set(pairKey(a, b), [score, text]);
+
+// ---------- Pair score, cached per run ----------
+
+/** How much a pair's colours matter. Neighbours on the body count more. */
+function pairWeight(a: Piece, b: Piece): number {
+  const s = new Set([info(a).slot, info(b).slot]);
+  if (s.has('glasses') || s.has('extra')) return 0.15;
+  if (s.has('top') && s.has('bottom')) return 1;
+  if (s.has('mid') && s.has('bottom')) return 1;
+  if (s.has('bottom') && s.has('shoes')) return 0.8;
+  if (s.has('jacket') && s.has('bottom')) return 0.85;
+  if (s.has('jacket') && (s.has('top') || s.has('mid'))) return 0.8;
+  if (s.has('top') && s.has('mid')) return 0.45;
+  return 0.3; // shoes with the upper body
+}
+
+export interface PairScore {
+  /** Colour harmony, -1 to 1 */
+  color: number;
+  /** How much the colours of these two matter to each other */
+  weight: number;
+  /** Do the types belong together? */
+  rule: number;
+  taste: number;
+  reasons: Reason[];
+}
+
+export function scorePair(a: Piece, b: Piece, taste?: ReadonlyMap<string, number>): PairScore {
+  const reasons: Reason[] = [];
+  const weight = pairWeight(a, b);
+  const [color, ct] = colorPair(a, b);
+  if (ct && Math.abs(color * weight) > 0.12) reasons.push({ good: color > 0, text: ct, weight: Math.abs(color * weight) });
+  const [rule, rt] = RULE_MAP.get(pairKey(a.type, b.type)) ?? [0];
+  if (rt) reasons.push({ good: rule > 0, text: rt, weight: Math.abs(rule) * (rule < 0 ? 1.5 : 1) });
+  const learned = taste?.get(pairKey(a.id, b.id)) ?? 0;
+  if (learned) reasons.push({ good: learned > 0, text: learned > 0 ? 'Diese Kombination mochtest du schon' : 'Diese Kombination gefiel dir zuletzt nicht', weight: Math.abs(learned) });
+  return { color, weight, rule, taste: learned, reasons };
+}
+
+/** Memoises pair scores for one wardrobe so thousands of outfits stay fast. */
+export function pairScorer(taste?: ReadonlyMap<string, number>) {
+  const memo = new Map<string, PairScore>();
+  return (a: Piece, b: Piece): PairScore => {
+    const k = pairKey(a.id, b.id);
+    let v = memo.get(k);
+    if (!v) memo.set(k, (v = scorePair(a, b, taste)));
+    return v;
+  };
+}
+export type PairFn = ReturnType<typeof pairScorer>;
+
+// ---------- Weather ----------
+
+/** Upper body insulation that feels right at a temperature. */
+const WARMTH_NEED: [t: number, points: number][] = [[-10, 12.5], [-5, 11], [0, 9.8], [5, 8], [10, 6], [14, 4.4], [18, 3], [22, 1.6], [26, 1], [32, 0.7]];
+
+export function warmthNeed(t: number): number {
+  const first = WARMTH_NEED[0], last = WARMTH_NEED[WARMTH_NEED.length - 1];
+  if (t <= first[0]) return first[1];
+  if (t >= last[0]) return last[1];
+  const i = WARMTH_NEED.findIndex(([x]) => x > t);
+  const [t0, p0] = WARMTH_NEED[i - 1], [t1, p1] = WARMTH_NEED[i];
+  return p0 + ((t - t0) / (t1 - t0)) * (p1 - p0);
+}
+
+function weather(pieces: Piece[], ctx: Context, add: (d: number, text?: string) => void) {
+  if (ctx.tMax === undefined && ctx.tMin === undefined) return;
+  const tMax = ctx.tMax ?? ctx.tMin!, tMin = Math.min(ctx.tMin ?? tMax, tMax);
+  let core = 0, total = 0;
+  for (const p of pieces) {
+    const s = info(p).slot;
+    if (s === 'top' || s === 'mid') core += warmthOf(p);
+    if (s === 'top' || s === 'mid' || s === 'jacket' || (s === 'extra' && p.type !== 'cap')) total += warmthOf(p);
+  }
+  // You leave the house near the low and can take the jacket off at the high.
+  // Mornings count less than the day itself, so the low is softened by a third.
+  const cold = tMin + (tMax - tMin) / 3;
+  // Moving around warms you up
+  const need = warmthNeed(cold) - (ctx.occasion === 'sport' || ctx.occasion === 'wandern' ? 1.5 : 0);
+  const missing = need - total, excess = core - warmthNeed(tMax), over = total - need;
+  if (missing > 1.1) add(-0.45 * (missing - 0.5), `Bei ${Math.round(tMin)}° zu dünn`);
+  if (excess > 1.4) add(-0.45 * (excess - 0.6), `Bei ${Math.round(tMax)}° zu warm`);
+  if (over > 1.6) add(-0.4 * (over - 0.9), `Für ${Math.round(tMin)} bis ${Math.round(tMax)}° zu dick eingepackt`);
+  if (missing <= 1.1 && excess <= 1.4 && over <= 1.6) add(0.2, tMin === tMax ? `Passt für ${Math.round(tMax)}°` : `Passt für ${Math.round(tMin)} bis ${Math.round(tMax)}°`);
+
+  if (tMax >= 8 && total - core > 4 && warmthNeed(tMax) - core > 2.4) add(-0.35, 'Ohne die dicke Jacke wird es sofort zu frisch');
+
+  const bottom = pieces.find((p) => info(p).slot === 'bottom');
+  const shoes = pieces.find((p) => info(p).slot === 'shoes');
+  if (bottom && warmthOf(bottom) < 1.5 && tMax < 21) add(-0.25 * (21 - tMax), 'Für kurze Hosen ist es zu kalt');
+  if (bottom && warmthOf(bottom) >= 2 && tMax >= 28) add(-0.12 * (tMax - 26), 'Bei der Hitze wäre eine kurze Hose angenehmer');
+  if (shoes && warmthOf(shoes) < 1 && tMax < 20) add(-1, 'Für offene Schuhe ist es zu kalt');
+  if (shoes && warmthOf(shoes) >= 3 && tMax >= 25) add(-0.9, 'Die Schuhe sind für die Wärme zu schwer');
+  if (ctx.rain) {
+    const outer = pieces.find((p) => info(p).slot === 'jacket');
+    if (outer && rainproof(outer)) add(0.5, 'Die Jacke hält Regen ab');
+    else add(-0.7, outer ? 'Die Jacke hält keinen Regen ab' : 'Bei Regen fehlt eine Jacke');
+    if (shoes && ['Wildleder', 'Canvas'].includes(shoes.material)) add(-0.4, `${shoes.material} verträgt keinen Regen`);
+    if (shoes?.type === 'sandalen') add(-0.6, 'Sandalen bei Regen werden nass');
+  }
+}
+
+// ---------- Whole outfit ----------
+
+export interface Scored { score: number; reasons: Reason[] }
+
+/** Raw points to 0..100. Calibrated in tests/style.test.ts: solid looks reach 80 to 92, clashes stay below 45. */
+const curve = (x: number) => Math.round(100 / (1 + Math.exp(-(x - 0.5) * 1.25)));
+
+export function scoreOutfit(pieces: Piece[], ctx: Context = {}, pair: PairFn = pairScorer(ctx.taste)): Scored {
+  const reasons: Reason[] = [];
+  let sum = 0;
+  const add = (d: number, text?: string) => {
+    sum += d;
+    if (text) reasons.push({ good: d > 0, text, weight: Math.abs(d) });
+  };
+
+  // Colours are averaged, so more layers are neither rewarded nor punished.
+  // Clashes are not: one wrong pair is not healed by good neighbours.
+  let color = 0, weights = 0, worst = 0, fits = 0, clashes = 0, taste = 0;
+  for (let i = 0; i < pieces.length; i++) {
+    for (let j = i + 1; j < pieces.length; j++) {
+      const p = pair(pieces[i], pieces[j]);
+      color += p.color * p.weight;
+      weights += p.weight;
+      worst = Math.min(worst, p.color * p.weight);
+      if (p.rule > 0) fits += p.rule;
+      else clashes += p.rule;
+      taste += p.taste;
+      for (const r of p.reasons) reasons.push(r);
+    }
+  }
+  if (weights) sum += (color / weights) * 1.6;
+  sum += worst * 1.1 + Math.min(0.55, fits * 0.3) + clashes * 1.7 + Math.max(-1.5, Math.min(1, taste * 0.25));
+
+  const main = pieces.filter((p) => !['glasses', 'extra'].includes(info(p).slot));
+
+  // Formality spread
+  const f = main.map(formalityOf);
+  if (f.length > 1) {
+    const spread = Math.max(...f) - Math.min(...f);
+    if (spread > 2.1) add(-(spread - 1.7) * 1.1, 'Elegante und sportliche Teile liegen zu weit auseinander');
+    else if (spread <= 1) add(0.25);
+  }
+
+  // Patterns
+  const loud = main.filter((p) => p.pattern !== 'uni' && p.pattern !== 'meliert');
+  if (loud.length === 1) add(0.12, `${cap(info(loud[0]).label)} mit Muster ist der einzige Hingucker, der Rest bleibt ruhig`);
+  if (loud.length === 2) add(loud[0].pattern === loud[1].pattern ? -0.7 : -0.4, 'Zwei Muster konkurrieren miteinander');
+  if (loud.length > 2) add(-1.4, 'Zu viele Muster auf einmal');
+
+  const jacket = main.find((p) => p.type === 'sakko' || p.type === 'mantel');
+  if (jacket && main.some((p) => p.pattern === 'print')) add(-0.6, `Ein Print nimmt dem ${info(jacket).label} die Ruhe`);
+
+  // Number of real colours
+  const hues: number[] = [];
+  for (const p of main) {
+    if (isDenim(p)) continue;
+    const hex = mainHex(p);
+    if (isNeutral(hex)) continue;
+    const h = lch(hex).h;
+    if (!hues.some((x) => hueDistance(x, h) < 30)) hues.push(h);
+  }
+  if (hues.length === 1) add(0.2, 'Eine Farbe setzt den Akzent, alles andere hält sich zurück');
+  if (hues.length === 2) add(-0.15);
+  if (hues.length > 2) add(-0.9, 'Mehr als zwei kräftige Farben machen den Look unruhig');
+
+  // Light and dark
+  const upper = main.filter((p) => ['top', 'mid', 'jacket'].includes(info(p).slot));
+  const bottom = main.find((p) => info(p).slot === 'bottom');
+  const visible = upper.find((p) => info(p).slot === 'mid') ?? upper.find((p) => info(p).slot === 'top');
+  if (visible && bottom) {
+    const dl = Math.abs(lch(mainHex(visible)).l - lch(mainHex(bottom)).l);
+    if (dl > 0.3) add(0.2, 'Hell und dunkel trennen Ober- und Unterkörper klar');
+    else if (dl < 0.08 && colorDistance(mainHex(visible), mainHex(bottom)) < 0.06 && colorName(mainHex(bottom)) !== 'schwarz') add(-0.35, 'Oberteil und Hose verschwimmen ineinander');
+  }
+
+  // Silhouette
+  if (visible && bottom) {
+    if (visible.fit === 'weit' && bottom.fit === 'schmal') add(0.2, 'Weites Oberteil und schmale Hose ergeben eine klare Silhouette');
+    if (visible.fit === 'schmal' && bottom.fit === 'weit') add(0.15, 'Schmales Oberteil gleicht die weite Hose aus');
+    if (visible.fit === 'weit' && bottom.fit === 'weit' && !ctx.styles?.includes('casual')) add(-0.25, 'Oben und unten weit verliert die Form');
+  }
+
+  // Occasion
+  if (ctx.occasion) {
+    const o = OCCASIONS[ctx.occasion];
+    const avg = f.length ? f.reduce((a, b) => a + b, 0) / f.length : 0;
+    const wrong = pieces.filter((p) => o.avoid?.includes(p.type) || (o.types && !o.types.includes(p.type)));
+    for (const p of wrong) add(-1.3, `${info(p).label} passt nicht zu „${o.label}“`);
+    if (avg < o.min) add(-(o.min - avg) * 1.4, `Zu leger für „${o.label}“`);
+    else if (avg > o.max) add(-(avg - o.max) * 1.4, `Zu schick für „${o.label}“`);
+    else if (!wrong.length) add(0.2, `Passt zu „${o.label}“`);
+  }
+
+  weather(pieces, ctx, add);
+
+  if (ctx.styles?.length) {
+    const off = main.filter((p) => !info(p).styles.some((s) => ctx.styles!.includes(s)));
+    if (off.length && ctx.occasion !== 'sport' && ctx.occasion !== 'strand' && ctx.occasion !== 'wandern') add(-0.15 * off.length);
+  }
+
+  // Strongest arguments first, each only once
+  const seen = new Set<string>();
+  const ranked = reasons.sort((a, b) => b.weight - a.weight).filter((r) => !seen.has(r.text) && seen.add(r.text));
+  return { score: curve(sum), reasons: ranked };
+}
