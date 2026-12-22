@@ -22,7 +22,7 @@ RUN SK_MODELS=/models node scripts/fetch-models.ts
 FROM docker.io/library/node:24-bookworm-slim
 WORKDIR /app
 ARG SK_REVISION=dev
-ENV NODE_ENV=production SK_HOST=0.0.0.0 SK_PORT=4180 SK_DATA=/data SK_MODELS=/models SK_WEB=/app/dist SK_REVISION=$SK_REVISION
+ENV ORT_DISABLE_TELEMETRY=1 NODE_ENV=production SK_HOST=0.0.0.0 SK_PORT=4180 SK_DATA=/data SK_MODELS=/models SK_WEB=/app/dist SK_REVISION=$SK_REVISION
 # Named volumes inherit the owner of the mount point
 RUN mkdir /data && chown node:node /data
 COPY --from=models /models /models

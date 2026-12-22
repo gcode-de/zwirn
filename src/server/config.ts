@@ -2,6 +2,9 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 const env = process.env;
+// ONNX Runtime ships with usage telemetry to Microsoft. Must be set here, on the main thread:
+// native code does not see variables a worker sets.
+env.ORT_DISABLE_TELEMETRY = '1';
 /** Reads NAME or the file named by NAME_FILE (Podman secrets). */
 const secret = (name: string) => env[name] || (env[`${name}_FILE`] ? readFileSync(env[`${name}_FILE`]!, 'utf8').trim() : undefined);
 
