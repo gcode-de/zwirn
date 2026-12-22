@@ -1,0 +1,964 @@
+{
+ "user": {
+  "name": "Demo",
+  "mustChange": false
+ },
+ "settings": {
+  "styles": [
+   "casual",
+   "smart"
+  ],
+  "autoDescribe": true
+ },
+ "ai": {
+  "ready": false,
+  "own": false
+ },
+ "items": [
+  {
+   "id": "t00",
+   "status": "active",
+   "attrs": {
+    "type": "hoodie",
+    "name": "Heller Hoodie",
+    "colors": [
+     {
+      "hex": "#dadada",
+      "share": 1
+     }
+    ],
+    "pattern": "print",
+    "fit": "normal",
+    "material": "Fleece",
+    "by": "du"
+   },
+   "images": {
+    "use": "cutout",
+    "ratio": 0.896,
+    "thumb": "t00-thumb.webp",
+    "cutout": "t00-cutout.webp"
+   },
+   "createdAt": "2026-12-22T23:31:00.014Z"
+  },
+  {
+   "id": "t01",
+   "status": "active",
+   "attrs": {
+    "type": "sonnenbrille",
+    "name": "Dunkelbraune Sonnenbrille",
+    "colors": [
+     {
+      "hex": "#2a1f18",
+      "share": 1
+     }
+    ],
+    "pattern": "uni",
+    "fit": "normal",
+    "material": "Synthetik",
+    "by": "du"
+   },
+   "images": {
+    "use": "cutout",
+    "ratio": 3.133,
+    "thumb": "t01-thumb.webp",
+    "cutout": "t01-cutout.webp"
+   },
+   "createdAt": "2026-12-22T23:28:39.107Z"
+  },
+  {
+   "id": "t02",
+   "status": "review",
+   "attrs": {
+    "type": "uebergangsjacke",
+    "name": "Übergangsjacke braun",
+    "colors": [
+     {
+      "hex": "#796962",
+      "share": 1
+     }
+    ],
+    "pattern": "uni",
+    "fit": "normal",
+    "material": "Baumwolle",
+    "by": "lokal"
+   },
+   "images": {
+    "use": "cutout",
+    "ratio": 1.416,
+    "thumb": "t02-thumb.webp",
+    "cutout": "t02-cutout.webp",
+    "original": "t02-original.jpg"
+   },
+   "createdAt": "2026-12-22T23:19:59.258Z"
+  },
+  {
+   "id": "t03",
+   "status": "review",
+   "attrs": {
+    "type": "hemd",
+    "name": "Hemd hellblau",
+    "colors": [
+     {
+      "hex": "#b7d2d6",
+      "share": 0.97
+     }
+    ],
+    "pattern": "kariert",
+    "fit": "normal",
+    "material": "Baumwolle",
+    "by": "lokal"
+   },
+   "images": {
+    "use": "cutout",
+    "ratio": 1.164,
+    "thumb": "t03-thumb.webp",
+    "cutout": "t03-cutout.webp",
+    "original": "t03-original.jpg"
+   },
+   "createdAt": "2026-12-22T23:19:59.240Z"
+  },
+  {
+   "id": "t04",
+   "status": "active",
+   "attrs": {
+    "type": "tshirt",
+    "name": "T-Shirt mit Bergmotiv",
+    "colors": [
+     {
+      "hex": "#b76968",
+      "share": 0.93
+     }
+    ],
+    "pattern": "print",
+    "fit": "normal",
+    "material": "Baumwolle",
+    "by": "du"
+   },
+   "images": {
+    "use": "cutout",
+    "ratio": 0.928,
+    "thumb": "t04-thumb.webp",
+    "cutout": "t04-cutout.webp"
+   },
+   "createdAt": "2026-12-22T23:19:59.206Z"
+  },
+  {
+   "id": "t05",
+   "status": "active",
+   "attrs": {
+    "type": "jogginghose",
+    "name": "Jogginghose",
+    "colors": [
+     {
+      "hex": "#1f243d",
+      "share": 1
+     }
+    ],
+    "pattern": "uni",
+    "fit": "normal",
+    "material": "Fleece",
+    "by": "du"
+   },
+   "images": {
+    "use": "cutout",
+    "ratio": 0.649,
+    "thumb": "t05-thumb.webp",
+    "cutout": "t05-cutout.webp"
+   },
+   "createdAt": "2026-12-22T23:19:59.012Z"
+  },
+  {
+   "id": "t06",
+   "status": "active",
+   "attrs": {
+    "type": "sneaker",
+    "name": "Schwarze Sneaker",
+    "colors": [
+     {
+      "hex": "#2b2d32",
+      "share": 0.84
+     },
+     {
+      "hex": "#e1d8cb",
+      "share": 0.08
+     },
+     {
+      "hex": "#796c5f",
+      "share": 0.08
+     }
+    ],
+    "pattern": "uni",
+    "fit": "normal",
+    "material": "Leder",
+    "by": "du"
+   },
+   "images": {
+    "use": "cutout",
+    "ratio": 0.928,
+    "thumb": "t06-thumb.webp",
+    "cutout": "t06-cutout.webp"
+   },
+   "createdAt": "2026-12-22T23:19:58.972Z"
+  },
+  {
+   "id": "t07",
+   "status": "active",
+   "attrs": {
+    "type": "jeans",
+    "name": "Hellblaue Jeans",
+    "colors": [
+     {
+      "hex": "#78ade8",
+      "share": 1
+     }
+    ],
+    "pattern": "uni",
+    "fit": "normal",
+    "material": "Denim",
+    "by": "du"
+   },
+   "images": {
+    "use": "cutout",
+    "ratio": 0.471,
+    "thumb": "t07-thumb.webp",
+    "cutout": "t07-cutout.webp"
+   },
+   "createdAt": "2026-12-22T23:19:50.668Z"
+  },
+  {
+   "id": "t08",
+   "status": "active",
+   "attrs": {
+    "type": "tshirt",
+    "name": "Schwarzes T-Shirt",
+    "colors": [
+     {
+      "hex": "#2a292f",
+      "share": 1
+     }
+    ],
+    "pattern": "uni",
+    "fit": "normal",
+    "material": "Strick",
+    "by": "du"
+   },
+   "images": {
+    "use": "cutout",
+    "ratio": 1.037,
+    "thumb": "t08-thumb.webp",
+    "cutout": "t08-cutout.webp"
+   },
+   "createdAt": "2026-12-22T23:19:50.646Z"
+  },
+  {
+   "id": "t09",
+   "status": "active",
+   "attrs": {
+    "type": "cap",
+    "name": "Helle Cap",
+    "colors": [
+     {
+      "hex": "#d4cfc5",
+      "share": 1
+     }
+    ],
+    "pattern": "meliert",
+    "fit": "normal",
+    "material": "Baumwolle",
+    "by": "du"
+   },
+   "images": {
+    "use": "cutout",
+    "ratio": 1.775,
+    "thumb": "t09-thumb.webp",
+    "cutout": "t09-cutout.webp"
+   },
+   "createdAt": "2026-12-22T23:19:50.628Z"
+  },
+  {
+   "id": "t10",
+   "status": "active",
+   "attrs": {
+    "type": "regenjacke",
+    "name": "Blaue Regenjacke",
+    "colors": [
+     {
+      "hex": "#506a82",
+      "share": 1
+     }
+    ],
+    "pattern": "uni",
+    "fit": "normal",
+    "material": "Synthetik",
+    "by": "du"
+   },
+   "images": {
+    "use": "cutout",
+    "ratio": 1.014,
+    "thumb": "t10-thumb.webp",
+    "cutout": "t10-cutout.webp"
+   },
+   "createdAt": "2026-12-22T23:19:50.371Z"
+  },
+  {
+   "id": "t11",
+   "status": "active",
+   "attrs": {
+    "type": "uebergangsjacke",
+    "name": "Olivgrüne Feldjacke",
+    "colors": [
+     {
+      "hex": "#898260",
+      "share": 0.92
+     },
+     {
+      "hex": "#3a3428",
+      "share": 0.08
+     }
+    ],
+    "pattern": "uni",
+    "fit": "normal",
+    "material": "Synthetik",
+    "by": "du"
+   },
+   "images": {
+    "use": "cutout",
+    "ratio": 0.605,
+    "thumb": "t11-thumb.webp",
+    "cutout": "t11-cutout.webp"
+   },
+   "createdAt": "2026-12-22T23:19:41.429Z"
+  },
+  {
+   "id": "t12",
+   "status": "active",
+   "attrs": {
+    "type": "loafer",
+    "name": "Braune Mokassins",
+    "colors": [
+     {
+      "hex": "#5b453f",
+      "share": 1
+     }
+    ],
+    "pattern": "uni",
+    "fit": "normal",
+    "material": "Wildleder",
+    "by": "du"
+   },
+   "images": {
+    "use": "cutout",
+    "ratio": 0.915,
+    "thumb": "t12-thumb.webp",
+    "cutout": "t12-cutout.webp"
+   },
+   "createdAt": "2026-12-22T23:19:32.084Z"
+  },
+  {
+   "id": "t13",
+   "status": "active",
+   "attrs": {
+    "type": "winterjacke",
+    "name": "Schwarze Winterjacke",
+    "colors": [
+     {
+      "hex": "#1d1b1d",
+      "share": 0.98
+     }
+    ],
+    "pattern": "uni",
+    "fit": "normal",
+    "material": "Synthetik",
+    "by": "du"
+   },
+   "images": {
+    "use": "cutout",
+    "ratio": 1.154,
+    "thumb": "t13-thumb.webp",
+    "cutout": "t13-cutout.webp"
+   },
+   "createdAt": "2026-12-22T23:19:32.056Z"
+  },
+  {
+   "id": "t14",
+   "status": "active",
+   "attrs": {
+    "type": "polo",
+    "name": "Navyfarbenes Polo",
+    "colors": [
+     {
+      "hex": "#3d435a",
+      "share": 0.99
+     }
+    ],
+    "pattern": "uni",
+    "fit": "normal",
+    "material": "Baumwolle",
+    "by": "du"
+   },
+   "images": {
+    "use": "cutout",
+    "ratio": 1.045,
+    "thumb": "t14-thumb.webp",
+    "cutout": "t14-cutout.webp"
+   },
+   "createdAt": "2026-12-22T23:19:32.034Z"
+  },
+  {
+   "id": "t15",
+   "status": "active",
+   "attrs": {
+    "type": "pullover",
+    "name": "Grauer Zopfpullover",
+    "colors": [
+     {
+      "hex": "#91908f",
+      "share": 0.97
+     }
+    ],
+    "pattern": "meliert",
+    "fit": "normal",
+    "material": "Strick",
+    "by": "du"
+   },
+   "images": {
+    "use": "cutout",
+    "ratio": 1.116,
+    "thumb": "t15-thumb.webp",
+    "cutout": "t15-cutout.webp"
+   },
+   "createdAt": "2026-12-22T23:19:31.935Z"
+  },
+  {
+   "id": "t16",
+   "status": "active",
+   "attrs": {
+    "type": "kurzarmhemd",
+    "name": "Weißes Kurzarmhemd",
+    "colors": [
+     {
+      "hex": "#eceae6",
+      "share": 1
+     }
+    ],
+    "pattern": "uni",
+    "fit": "normal",
+    "material": "Leinen",
+    "by": "du"
+   },
+   "images": {
+    "use": "cutout",
+    "ratio": 0.89,
+    "thumb": "t16-thumb.webp",
+    "cutout": "t16-cutout.webp"
+   },
+   "createdAt": "2026-12-22T23:19:31.698Z"
+  },
+  {
+   "id": "t17",
+   "status": "active",
+   "attrs": {
+    "type": "hemd",
+    "name": "Weißes Hemd",
+    "colors": [
+     {
+      "hex": "#eceae6",
+      "share": 1
+     }
+    ],
+    "pattern": "uni",
+    "fit": "normal",
+    "material": "Baumwolle",
+    "by": "du"
+   },
+   "images": {
+    "use": "cutout",
+    "ratio": 1.003,
+    "thumb": "t17-thumb.webp",
+    "cutout": "t17-cutout.webp"
+   },
+   "createdAt": "2026-12-22T23:19:22.582Z"
+  },
+  {
+   "id": "t18",
+   "status": "active",
+   "attrs": {
+    "type": "hemd",
+    "name": "Hellblaues Oxfordhemd",
+    "colors": [
+     {
+      "hex": "#aac9e9",
+      "share": 0.8
+     },
+     {
+      "hex": "#5d6c7c",
+      "share": 0.2
+     }
+    ],
+    "pattern": "uni",
+    "fit": "normal",
+    "material": "Baumwolle",
+    "by": "du"
+   },
+   "images": {
+    "use": "cutout",
+    "ratio": 1.092,
+    "thumb": "t18-thumb.webp",
+    "cutout": "t18-cutout.webp"
+   },
+   "createdAt": "2026-12-22T23:19:22.565Z"
+  },
+  {
+   "id": "t19",
+   "status": "active",
+   "attrs": {
+    "type": "tshirt",
+    "name": "Graues T-Shirt",
+    "colors": [
+     {
+      "hex": "#b2afa9",
+      "share": 1
+     }
+    ],
+    "pattern": "meliert",
+    "fit": "normal",
+    "material": "Baumwolle",
+    "by": "du"
+   },
+   "images": {
+    "use": "cutout",
+    "ratio": 1.067,
+    "thumb": "t19-thumb.webp",
+    "cutout": "t19-cutout.webp"
+   },
+   "createdAt": "2026-12-22T23:19:22.543Z"
+  },
+  {
+   "id": "t20",
+   "status": "active",
+   "attrs": {
+    "type": "tshirt",
+    "name": "Blaues T-Shirt",
+    "colors": [
+     {
+      "hex": "#41497d",
+      "share": 1
+     }
+    ],
+    "pattern": "uni",
+    "fit": "normal",
+    "material": "Strick",
+    "by": "du"
+   },
+   "images": {
+    "use": "cutout",
+    "ratio": 1.112,
+    "thumb": "t20-thumb.webp",
+    "cutout": "t20-cutout.webp"
+   },
+   "createdAt": "2026-12-22T23:19:22.511Z"
+  },
+  {
+   "id": "t21",
+   "status": "active",
+   "attrs": {
+    "type": "tshirt",
+    "name": "Weißes T-Shirt",
+    "colors": [
+     {
+      "hex": "#e3e3e3",
+      "share": 1
+     }
+    ],
+    "pattern": "uni",
+    "fit": "normal",
+    "material": "Baumwolle",
+    "by": "du"
+   },
+   "images": {
+    "use": "cutout",
+    "ratio": 1.089,
+    "thumb": "t21-thumb.webp",
+    "cutout": "t21-cutout.webp"
+   },
+   "createdAt": "2026-12-22T23:19:22.483Z"
+  },
+  {
+   "id": "t22",
+   "status": "active",
+   "attrs": {
+    "type": "shorts",
+    "name": "Beige Shorts",
+    "colors": [
+     {
+      "hex": "#e1d1b5",
+      "share": 1
+     }
+    ],
+    "pattern": "uni",
+    "fit": "normal",
+    "material": "Baumwolle",
+    "by": "du"
+   },
+   "images": {
+    "use": "cutout",
+    "ratio": 1.083,
+    "thumb": "t22-thumb.webp",
+    "cutout": "t22-cutout.webp"
+   },
+   "createdAt": "2026-12-22T23:19:22.395Z"
+  },
+  {
+   "id": "t23",
+   "status": "active",
+   "attrs": {
+    "type": "jeans",
+    "name": "Jeans mit Waschung",
+    "colors": [
+     {
+      "hex": "#3f5877",
+      "share": 1
+     }
+    ],
+    "pattern": "uni",
+    "fit": "normal",
+    "material": "Denim",
+    "by": "du"
+   },
+   "images": {
+    "use": "cutout",
+    "ratio": 0.911,
+    "thumb": "t23-thumb.webp",
+    "cutout": "t23-cutout.webp"
+   },
+   "createdAt": "2026-12-22T23:19:22.097Z"
+  },
+  {
+   "id": "t24",
+   "status": "active",
+   "attrs": {
+    "type": "jeans",
+    "name": "Dunkle Jeans",
+    "colors": [
+     {
+      "hex": "#151f35",
+      "share": 1
+     }
+    ],
+    "pattern": "uni",
+    "fit": "schmal",
+    "material": "Denim",
+    "by": "du"
+   },
+   "images": {
+    "use": "cutout",
+    "ratio": 0.472,
+    "thumb": "t24-thumb.webp",
+    "cutout": "t24-cutout.webp"
+   },
+   "createdAt": "2026-12-22T23:19:12.889Z"
+  },
+  {
+   "id": "t25",
+   "status": "active",
+   "attrs": {
+    "type": "chino",
+    "name": "Navyfarbene Chino",
+    "colors": [
+     {
+      "hex": "#202539",
+      "share": 1
+     }
+    ],
+    "pattern": "uni",
+    "fit": "normal",
+    "material": "Baumwolle",
+    "by": "du"
+   },
+   "images": {
+    "use": "cutout",
+    "ratio": 0.641,
+    "thumb": "t25-thumb.webp",
+    "cutout": "t25-cutout.webp"
+   },
+   "createdAt": "2026-12-22T23:19:12.866Z"
+  },
+  {
+   "id": "t26",
+   "status": "active",
+   "attrs": {
+    "type": "chino",
+    "name": "Beige Chino",
+    "colors": [
+     {
+      "hex": "#cdbfa4",
+      "share": 1
+     }
+    ],
+    "pattern": "uni",
+    "fit": "normal",
+    "material": "Baumwolle",
+    "by": "du"
+   },
+   "images": {
+    "use": "cutout",
+    "ratio": 0.611,
+    "thumb": "t26-thumb.webp",
+    "cutout": "t26-cutout.webp"
+   },
+   "createdAt": "2026-12-22T23:19:12.843Z"
+  },
+  {
+   "id": "t27",
+   "status": "active",
+   "attrs": {
+    "type": "schnuerschuhe",
+    "name": "Braune Lederschuhe",
+    "colors": [
+     {
+      "hex": "#6e4f3f",
+      "share": 1
+     }
+    ],
+    "pattern": "uni",
+    "fit": "normal",
+    "material": "Leder",
+    "by": "du"
+   },
+   "images": {
+    "use": "cutout",
+    "ratio": 0.783,
+    "thumb": "t27-thumb.webp",
+    "cutout": "t27-cutout.webp"
+   },
+   "createdAt": "2026-12-22T23:19:12.824Z"
+  },
+  {
+   "id": "t28",
+   "status": "active",
+   "attrs": {
+    "type": "boots",
+    "name": "Dunkle Chukka Boots",
+    "colors": [
+     {
+      "hex": "#3b2f2c",
+      "share": 1
+     }
+    ],
+    "pattern": "gemustert",
+    "fit": "normal",
+    "material": "Wildleder",
+    "by": "du"
+   },
+   "images": {
+    "use": "cutout",
+    "ratio": 0.715,
+    "thumb": "t28-thumb.webp",
+    "cutout": "t28-cutout.webp"
+   },
+   "createdAt": "2026-12-22T23:19:12.802Z"
+  },
+  {
+   "id": "t29",
+   "status": "active",
+   "attrs": {
+    "type": "sneaker",
+    "name": "Weiße Ledersneaker",
+    "colors": [
+     {
+      "hex": "#dfdace",
+      "share": 0.85
+     },
+     {
+      "hex": "#4d3c2d",
+      "share": 0.08
+     }
+    ],
+    "pattern": "gemustert",
+    "fit": "normal",
+    "material": "Leder",
+    "by": "du"
+   },
+   "images": {
+    "use": "cutout",
+    "ratio": 1.134,
+    "thumb": "t29-thumb.webp",
+    "cutout": "t29-cutout.webp"
+   },
+   "createdAt": "2026-12-22T23:19:12.736Z"
+  },
+  {
+   "id": "t30",
+   "status": "active",
+   "attrs": {
+    "type": "jeansjacke",
+    "name": "Jeansjacke",
+    "colors": [
+     {
+      "hex": "#37475d",
+      "share": 1
+     }
+    ],
+    "pattern": "uni",
+    "fit": "normal",
+    "material": "Denim",
+    "by": "du"
+   },
+   "images": {
+    "use": "cutout",
+    "ratio": 1.381,
+    "thumb": "t30-thumb.webp",
+    "cutout": "t30-cutout.webp"
+   },
+   "createdAt": "2026-12-22T23:19:12.158Z"
+  },
+  {
+   "id": "t31",
+   "status": "active",
+   "attrs": {
+    "type": "sakko",
+    "name": "Graues Sakko",
+    "colors": [
+     {
+      "hex": "#7d7d7d",
+      "share": 0.94
+     }
+    ],
+    "pattern": "kariert",
+    "fit": "normal",
+    "material": "Wolle",
+    "by": "du"
+   },
+   "images": {
+    "use": "cutout",
+    "ratio": 0.672,
+    "thumb": "t31-thumb.webp",
+    "cutout": "t31-cutout.webp"
+   },
+   "createdAt": "2026-12-22T23:19:12.131Z"
+  },
+  {
+   "id": "t32",
+   "status": "active",
+   "attrs": {
+    "type": "sakko",
+    "name": "Navyfarbenes Sakko",
+    "colors": [
+     {
+      "hex": "#2d3b4c",
+      "share": 1
+     }
+    ],
+    "pattern": "kariert",
+    "fit": "normal",
+    "material": "Wolle",
+    "by": "du"
+   },
+   "images": {
+    "use": "cutout",
+    "ratio": 1.148,
+    "thumb": "t32-thumb.webp",
+    "cutout": "t32-cutout.webp"
+   },
+   "createdAt": "2026-12-22T23:18:53.030Z"
+  }
+ ],
+ "outfits": [
+  {
+   "id": "o1",
+   "name": "Sommerabend",
+   "itemIds": [
+    "t16",
+    "t22",
+    "t12",
+    "t01"
+   ],
+   "createdAt": "2026-12-22T23:31:19.345Z"
+  },
+  {
+   "id": "o2",
+   "name": "Winterspaziergang",
+   "itemIds": [
+    "t13",
+    "t15",
+    "t24",
+    "t28"
+   ],
+   "createdAt": "2026-12-22T23:31:19.335Z"
+  },
+  {
+   "id": "o3",
+   "name": "Smart Casual Freitag",
+   "itemIds": [
+    "t32",
+    "t21",
+    "t26",
+    "t29"
+   ],
+   "createdAt": "2026-12-22T23:31:19.324Z"
+  }
+ ],
+ "ratings": [],
+ "wears": [
+  {
+   "date": "2026-12-21",
+   "itemIds": [
+    "t13",
+    "t15",
+    "t24",
+    "t28"
+   ]
+  },
+  {
+   "date": "2026-12-18",
+   "itemIds": [
+    "t32",
+    "t18",
+    "t26",
+    "t27"
+   ]
+  },
+  {
+   "date": "2026-12-12",
+   "itemIds": [
+    "t13",
+    "t00",
+    "t23",
+    "t29"
+   ]
+  },
+  {
+   "date": "2026-09-14",
+   "itemIds": [
+    "t16",
+    "t22",
+    "t12"
+   ]
+  }
+ ],
+ "trips": [
+  {
+   "id": "reise-lissabon",
+   "data": {
+    "name": "Lissabon",
+    "days": 5,
+    "tMin": 14,
+    "tMax": 23,
+    "rain": true,
+    "laundry": false,
+    "luggage": "leicht",
+    "activities": {
+     "alltag": 4,
+     "strand": 1,
+     "ausgehen": 2
+    },
+    "pinned": [],
+    "excluded": [],
+    "packed": [],
+    "start": "2027-04-14"
+   }
+  }
+ ],
+ "tokens": [],
+ "revision": "demo"
+}

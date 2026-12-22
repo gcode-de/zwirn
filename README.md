@@ -32,7 +32,7 @@ pnpm models          # lädt die zwei Modelle, 570 MB, mit Prüfsumme
 SK_USER=ich SK_PASSWORD=ein-testpasswort pnpm dev
 pnpm dev:web         # zweites Terminal, http://localhost:5173
 pnpm check           # Typen, Tests, Build
-pnpm build:demo      # Demo ohne Server, Daten aus src/web/public/demo
+pnpm build:demo      # Demo ohne Server, Daten aus demo/
 ```
 
 | Ordner | Inhalt |

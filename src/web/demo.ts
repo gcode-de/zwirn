@@ -1,4 +1,4 @@
-// The demo build: everything lives in memory, the data comes from demo/state.json.
+// The demo build: everything lives in memory, the data comes from the demo folder.
 import { cleanTrip, patchAttrs, patchSettings, type Item, type State } from '../shared.ts';
 import { ApiError, type Api } from './api.ts';
 

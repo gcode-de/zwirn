@@ -12,7 +12,7 @@
     "dev:web": "vite",
     "start": "node src/server/main.ts",
     "build": "vite build",
-    "build:demo": "vite build --mode demo",
+    "build:demo": "vite build --mode demo && cp -R demo dist-demo/demo",
     "models": "node scripts/fetch-models.ts",
     "typecheck": "tsc",
     "test": "node --test tests/*.test.ts",

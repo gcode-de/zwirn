@@ -43,7 +43,7 @@ label:has(> .sr:focus-visible) { outline: 2px solid var(--focus); outline-offset
 /* ---------- Shell ---------- */
 .shell { display: grid; grid-template-columns: 100%; min-height: 100dvh; }
 .shell > aside { display: none; }
-.content { min-width: 0; padding-bottom: calc(var(--bar) + 16px); }
+.content { min-width: 0; padding: env(safe-area-inset-top) 0 calc(var(--bar) + 16px); }
 .page { max-width: 720px; margin: 0 auto; padding: 16px 16px 32px; }
 .page-wide { max-width: 1320px; }
 .page-head { display: flex; align-items: center; gap: 12px; min-height: 44px; margin-bottom: 16px; }
