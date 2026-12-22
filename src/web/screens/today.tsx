@@ -1,0 +1,109 @@
+import { useMemo, useRef, useState } from 'react';
+import { Bookmark, Check, ChevronLeft, ChevronRight, Settings, Shuffle, ThumbsDown, ThumbsUp } from 'lucide-react';
+import type { Item } from '../../shared.ts';
+import { TYPES } from '../../style/catalog.ts';
+import { addAccessories, diverse, freshen, generate, outfitKey, type Outfit } from '../../style/outfits.ts';
+import { ConditionsBar, useConditions } from '../conditions.tsx';
+import { Mat } from '../mat.tsx';
+import { api, attempt, getData, go, isoDate, itemMap, pieces, toast, update, useData, wearStats } from '../state.ts';
+import { Button, Empty, Page, Reasons, Score } from '../ui.tsx';
+
+export async function wearToday(ids: string[]) {
+  const date = isoDate(), before = getData().wears;
+  const next = [{ date, itemIds: ids }, ...before.filter((w) => w.date !== date)].filter((w) => w.itemIds.length);
+  update(() => ({ wears: next }));
+  if ((await attempt(() => api.wear(date, ids).then(() => true))) === undefined) update(() => ({ wears: before }));
+}
+export async function rate(ids: string[], value: 1 | -1 | 0) {
+  const key = outfitKey(ids), before = getData().ratings;
+  update((d) => ({ ratings: [...d.ratings.filter((r) => outfitKey(r.ids) !== key), ...(value ? [{ ids, value }] : [])] }));
+  if ((await attempt(() => api.rate(ids, value).then(() => true))) === undefined) update(() => ({ ratings: before }));
+}
+/** A name a person would give: the two pieces that define the look. */
+export function nameFor(items: Item[]): string {
+  const of = (s: string) => items.find((i) => TYPES[i.attrs.type].slot === s)?.attrs.name;
+  return [of('jacket') ?? of('mid') ?? of('top'), of('bottom')].filter(Boolean).join(' und ') || 'Outfit';
+}
+export async function saveOutfit(items: Item[]) {
+  const o = await attempt(() => api.saveOutfit(nameFor(items), items.map((i) => i.id)));
+  if (!o) return;
+  update((d) => ({ outfits: [o, ...d.outfits] }));
+  toast('Gespeichert unter „Outfits“');
+}
+
+export function Today() {
+  const data = useData();
+  const c = useConditions();
+  const [at, setAt] = useState(0);
+  const map = itemMap(data.items), wardrobe = pieces(data.items), today = isoDate();
+  const worn = data.wears.find((w) => w.date === today);
+
+  // Ratings change the order next time, not under the user's finger
+  const taste = useRef(c.ctx.taste).current;
+  const key = JSON.stringify([c.cond, wardrobe.length]);
+  const list = useMemo<Outfit[]>(() => {
+    const ctx = { ...c.ctx, taste };
+    const all = generate(wardrobe, { ctx, minScore: 40 });
+    const past = new Map([...wearStats(data.wears)].filter(([, w]) => w.last !== today));
+    return diverse(freshen(all.slice(0, 3000), past, today), 12, 34).map((o) => addAccessories(o, wardrobe, ctx));
+  }, [key]);
+  const i = Math.min(at, Math.max(0, list.length - 1)), o = list[i];
+  const step = (d: number) => setAt((i + d + list.length) % list.length);
+
+  const swipe = useRef<number>(undefined);
+  const inbox = data.items.filter((x) => x.status === 'review').length;
+  const title = new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' });
+
+  if (!wardrobe.length) {
+    return (
+      <Page title={title}>
+        <Empty title={inbox ? `${inbox} ${inbox === 1 ? 'Teil wartet' : 'Teile warten'} auf dich` : 'Dein Schrank ist noch leer'}
+          action={<a className="btn btn-primary" href={inbox ? '#/pruefen' : '#/aufnehmen'}>{inbox ? 'Jetzt prüfen' : 'Erste Teile aufnehmen'}</a>}>
+          {inbox ? 'Bestätige kurz, was erkannt wurde. Danach schlägt dir der Stilkompass Outfits vor.' : 'Fotografier ein paar Oberteile, zwei Hosen und ein Paar Schuhe. Mehr braucht es nicht für die ersten Vorschläge.'}
+        </Empty>
+      </Page>
+    );
+  }
+  const items = o ? o.pieces.map((p) => map.get(p.id)!).filter(Boolean) : [];
+  const ids = items.map((x) => x.id);
+  const rating = o && data.ratings.find((r) => outfitKey(r.ids) === outfitKey(ids))?.value;
+  const isWorn = worn && outfitKey(worn.itemIds) === outfitKey(ids);
+
+  return (
+    <Page title={title} wide actions={<a className="btn btn-quiet btn-icon only-mobile" href="#/einstellungen" aria-label="Einstellungen"><Settings /></a>}>
+      <div className="stage">
+        <div className="stage-mat" onPointerDown={(e) => { if (e.pointerType === 'touch') swipe.current = e.clientX; }}
+          onPointerUp={(e) => { const dx = e.clientX - (swipe.current ?? e.clientX); swipe.current = undefined; if (Math.abs(dx) > 45 && list.length > 1) step(dx < 0 ? 1 : -1); }}>
+          <Mat items={items} onPick={(x) => go(`teil/${x.id}`)}>
+            {!o && <Empty title="Dafür fehlt dir noch etwas" action={<a className="btn btn-primary" href="#/luecken">Zeig mir, was fehlt</a>}>Kein Outfit passt zu diesem Anlass und Wetter.</Empty>}
+          </Mat>
+          {list.length > 1 && (
+            <div className="stage-nav">
+              <Button kind="quiet" icon={<ChevronLeft />} aria-label="Voriger Vorschlag" onClick={() => step(-1)} />
+              <span aria-live="polite">Vorschlag {i + 1} von {list.length}</span>
+              <Button kind="quiet" icon={<ChevronRight />} aria-label="Nächster Vorschlag" onClick={() => step(1)} />
+            </div>
+          )}
+        </div>
+        <div className="stage-side">
+          <ConditionsBar c={{ ...c, setOccasion: (x) => { setAt(0); c.setOccasion(x); }, setManual: (m) => { setAt(0); c.setManual(m); } }} />
+          {o && <>
+            <Score value={o.score} />
+            <Reasons list={o.reasons} />
+            <div className="actions actions-stick actions-today">
+              <Button kind="primary" icon={<Check />} aria-pressed={!!isWorn} onClick={() => { void wearToday(isWorn ? [] : ids); if (!isWorn) toast('Für heute eingetragen'); }}>{isWorn ? 'Heute getragen' : 'Das ziehe ich an'}</Button>
+              <Button className="only-wide" icon={<Shuffle />} onClick={() => go(`kombinieren/${ids.join('+')}`)}>Abwandeln</Button>
+              <div className="actions-icons">
+                <Button kind="quiet" className="only-narrow" icon={<Shuffle />} aria-label="Abwandeln" onClick={() => go(`kombinieren/${ids.join('+')}`)} />
+                <Button kind="quiet" icon={<ThumbsUp />} aria-label="Gefällt mir" aria-pressed={rating === 1} onClick={() => rate(ids, rating === 1 ? 0 : 1)} />
+                <Button kind="quiet" icon={<ThumbsDown />} aria-label="Gefällt mir nicht" aria-pressed={rating === -1} onClick={() => { void rate(ids, rating === -1 ? 0 : -1); if (rating !== -1 && list.length > 1) step(1); }} />
+                <Button kind="quiet" icon={<Bookmark />} aria-label="Outfit speichern" onClick={() => saveOutfit(items)} />
+              </div>
+            </div>
+          </>}
+          {inbox > 0 && <a className="notice" href="#/pruefen">{inbox} {inbox === 1 ? 'neues Teil' : 'neue Teile'} prüfen<ChevronRight /></a>}
+        </div>
+      </div>
+    </Page>
+  );
+}

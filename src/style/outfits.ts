@@ -147,3 +147,23 @@ export function learnTaste(ratings: { ids: string[]; value: 1 | -1 }[]): Map<str
   }
   return m;
 }
+
+/** Reorders by what was worn lately: yesterday's shirt can wait, a forgotten piece gets its chance. */
+export function freshen(list: Outfit[], lastWorn: ReadonlyMap<string, { last: string }>, today: string): Outfit[] {
+  const age = (id: string) => { const w = lastWorn.get(id); return w ? Math.round((Date.parse(today) - Date.parse(w.last)) / 864e5) : undefined; };
+  return list.map((o) => {
+    let shift = 0;
+    const reasons = [...o.reasons];
+    for (const p of o.pieces) {
+      const slot = info(p).slot, days = age(p.id);
+      if (days === undefined || days < 1) continue;
+      if (slot === 'top' || slot === 'mid') shift -= days === 1 ? 16 : days === 2 ? 10 : days <= 4 ? 5 : 0;
+      else if (slot === 'bottom') shift -= days === 1 ? 6 : days === 2 ? 2 : 0;
+      if (days > 45 && slot !== 'glasses' && slot !== 'extra') {
+        shift += 2;
+        if (!reasons.some((r) => r.text.startsWith('Lange nicht'))) reasons.push({ good: true, text: `Lange nicht getragen: ${info(p).label}`, weight: 0.3 });
+      }
+    }
+    return { o: { ...o, reasons }, rank: o.score + shift };
+  }).sort((a, b) => b.rank - a.rank).map((x) => x.o);
+}

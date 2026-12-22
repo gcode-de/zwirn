@@ -104,6 +104,16 @@ test('a trip dresses every event from the bag', () => {
   assert.deepEqual(planTrip(wardrobe, { ...trip, activities: { alltag: 5, ausgehen: 2 } }).pieces.map((x) => x.id), p.pieces.map((x) => x.id), 'same input, same bag');
 });
 
+test('days are shared out without doubling an activity', () => {
+  const p = planTrip(wardrobe, { ...trip, days: 4, activities: { alltag: 4, wandern: 2, ausgehen: 1 } });
+  const keys = p.events.map((e) => `${e.day} ${e.occasion}`);
+  assert.equal(new Set(keys).size, keys.length);
+  assert.deepEqual([0, 1, 2, 3].map((d) => p.events.filter((e) => e.day === d && e.occasion === 'alltag').length), [1, 1, 1, 1]);
+  const light = planTrip(wardrobe, { ...trip, days: 5, activities: { wandern: 2 } });
+  assert.deepEqual([...new Set(light.events.map((e) => e.day))], [0, 1, 2, 3, 4], 'no day stays undressed');
+  assert.equal(light.events.length, 5);
+});
+
 test('washing on the way shrinks the bag', () => {
   const long = { ...trip, days: 10, tMin: 18, tMax: 27, activities: { alltag: 10 } };
   assert.ok(planTrip(wardrobe, { ...long, laundry: true }).pieces.length < planTrip(wardrobe, long).pieces.length);

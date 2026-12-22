@@ -58,10 +58,12 @@ export function lch(hex: string): Lch {
 export function colorName(hex: string): ColorName {
   const { l, c, h } = lch(hex);
   if (l < 0.24 && c < 0.045) return 'schwarz';
-  if (l > 0.9 && c < 0.035) return 'weiß';
+  if (l > 0.88 && c < 0.035) return 'weiß';
   const bluish = h > 215 && h < 295;
-  if (bluish && c > 0.018 && l < 0.36) return 'navy';
-  if (c < 0.022) return l < 0.3 ? 'schwarz' : l > 0.88 ? 'weiß' : 'grau';
+  if (bluish && c > 0.018 && l < 0.395) return 'navy';
+  // Worn or glossy brown leather photographs almost grey
+  if (c >= 0.011 && c < 0.022 && (h < 80 || h > 350) && l > 0.28 && l < 0.5) return 'braun';
+  if (c < 0.022) return l < 0.31 ? 'schwarz' : l > 0.84 ? 'weiß' : 'grau';
   if (h >= 40 && h < 112 && c < 0.105) {
     if (l > 0.66) return 'beige';
     if (h >= 95) return 'oliv';

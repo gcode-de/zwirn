@@ -38,7 +38,6 @@ export class Vision {
   private cut?: Promise<ort.InferenceSession>;
   private see?: Promise<ort.InferenceSession>;
   private labels = loadLabels();
-  private idle?: NodeJS.Timeout;
   private dir: string;
   private threads: number;
 
@@ -51,16 +50,6 @@ export class Vision {
     // These settings trade a little speed for memory that is given back after every photo
     return ort.InferenceSession.create(join(this.dir, file), { intraOpNumThreads: this.threads, logSeverityLevel: 3, enableCpuMemArena: false, enableMemPattern: false, graphOptimizationLevel: 'basic' });
   }
-  /** Frees the models when nothing has been processed for a while. */
-  private touch() {
-    clearTimeout(this.idle);
-    this.idle = setTimeout(() => {
-      for (const s of [this.cut, this.see]) s?.then((x) => x.release()).catch(() => {});
-      this.cut = this.see = undefined;
-    }, 5 * 60e3);
-    this.idle.unref();
-  }
-
   private async segment(img: Rgb): Promise<Mask> {
     const { data } = await sharp(img.data, { raw: { width: img.width, height: img.height, channels: 3 } }).resize(SIZE, SIZE, { fit: 'fill' }).raw().toBuffer({ resolveWithObject: true });
     const n = SIZE * SIZE, x = new Float32Array(3 * n);
@@ -73,7 +62,6 @@ export class Vision {
 
   /** Cuts out the garment. `ok` is false when the result looks implausible. */
   async cutout(input: Buffer): Promise<{ png: Buffer; ok: boolean }> {
-    this.touch();
     // Failing here with a reason beats the kernel killing this or a neighbouring container
     const free = process.availableMemory() / 2 ** 30;
     if (free < NEED_GB - (this.cut ? 0.8 : 0)) throw new MemoryError(`Fürs Freistellen fehlt Arbeitsspeicher: ${free.toFixed(1)} von ${NEED_GB} GB sind frei. Gib dem Container mehr Speicher und lade das Foto noch einmal hoch.`);
@@ -117,7 +105,6 @@ export class Vision {
   }
 
   async recognise(input: Buffer): Promise<Guess> {
-    this.touch();
     const n = 224 * 224;
     const data = await sharp(input).rotate().flatten({ background: '#fff' }).resize(224, 224, { fit: 'fill', kernel: 'cubic' }).toColourspace('srgb').removeAlpha().raw().toBuffer();
     const x = new Float32Array(3 * n);
@@ -132,7 +119,7 @@ export class Vision {
     };
     const type = rank('type'), t = type[0][0] as TypeId;
     const fits = plausible(t);
-    return { type: t, sure: type[0][1] - type[1][1] > 0.012, pattern: rank('pattern')[0][0] as Pattern, material: rank('material').find(([id]) => fits.includes(id))![0] };
+    return { type: t, sure: type[0][1] - type[1][1] > 0.012, pattern: TYPES[t].slot === 'shoes' ? 'uni' : (rank('pattern')[0][0] as Pattern), material: rank('material').find(([id]) => fits.includes(id))![0] };
   }
 }
 
@@ -146,7 +133,7 @@ function plausible(t: TypeId): string[] {
   if (t === 'guertel') return ['Leder', 'Canvas'];
   if (['regenjacke', 'winterjacke', 'steppweste', 'bomberjacke', 'badehose', 'sportshorts'].includes(t)) return ['Synthetik'];
   if (['pullover', 'cardigan', 'muetze', 'schal'].includes(t)) return ['Strick', 'Wolle'];
-  if (slot === 'top') return ['Baumwolle', 'Leinen', 'Strick', 'Synthetik'];
+  if (slot === 'top') return ['Baumwolle', 'Leinen', 'Synthetik'];
   return ['Baumwolle', 'Leinen', 'Wolle', 'Cord', 'Synthetik', 'Fleece'];
 }
 

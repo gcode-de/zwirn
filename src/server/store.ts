@@ -11,6 +11,9 @@ import { config } from './config.ts';
 import { now, type Db } from './db.ts';
 import { exposure, mainColors, MemoryError, tilt, type Vision } from './vision.ts';
 
+/** What the store needs from the models. Tests bring their own. */
+export type Eyes = Pick<Vision, 'cutout' | 'recognise'>;
+
 export class InputError extends Error {}
 
 interface Row { id: string; user_id: string; status: ItemStatus; attrs: string; images: string; problem: string | null; created_at: string; studio: number }
@@ -24,10 +27,10 @@ const toItem = (r: Row): Item => ({
 export class Store {
   private working = false;
   private db: Db;
-  private vision: Vision;
+  private vision: Eyes;
   private root: string;
 
-  constructor(db: Db, vision: Vision, dataDir: string) {
+  constructor(db: Db, vision: Eyes, dataDir: string) {
     this.db = db;
     this.vision = vision;
     this.root = join(dataDir, 'images');

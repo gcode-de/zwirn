@@ -7,14 +7,14 @@ import { pairScorer, type Context, type OccasionId } from './score.ts';
 export interface Situation { id: string; label: string; ctx: Context & { occasion: OccasionId } }
 
 export const SITUATIONS: Situation[] = [
-  { id: 'sommer', label: 'Sommertag, 27°', ctx: { occasion: 'alltag', tMin: 19, tMax: 27 } },
-  { id: 'sommerabend', label: 'Sommerabend, schick', ctx: { occasion: 'ausgehen', tMin: 17, tMax: 24 } },
-  { id: 'uebergang', label: 'Frühling und Herbst, 15°', ctx: { occasion: 'alltag', tMin: 9, tMax: 16 } },
+  { id: 'sommer', label: 'Sommertag bei 27°', ctx: { occasion: 'alltag', tMin: 19, tMax: 27 } },
+  { id: 'sommerabend', label: 'Schicker Sommerabend', ctx: { occasion: 'ausgehen', tMin: 17, tMax: 24 } },
+  { id: 'uebergang', label: 'Übergangszeit bei 15°', ctx: { occasion: 'alltag', tMin: 9, tMax: 16 } },
   { id: 'uebergang-schick', label: 'Smart Casual bei 14°', ctx: { occasion: 'ausgehen', tMin: 9, tMax: 15 } },
-  { id: 'regen', label: 'Regentag, 11°', ctx: { occasion: 'alltag', tMin: 7, tMax: 12, rain: true } },
+  { id: 'regen', label: 'Regentag bei 11°', ctx: { occasion: 'alltag', tMin: 7, tMax: 12, rain: true } },
   { id: 'arbeit', label: 'Büro bei 12°', ctx: { occasion: 'arbeit', tMin: 7, tMax: 14 } },
-  { id: 'winter', label: 'Wintertag, 1°', ctx: { occasion: 'alltag', tMin: -2, tMax: 3 } },
-  { id: 'winter-schick', label: 'Winterabend, schick', ctx: { occasion: 'ausgehen', tMin: -1, tMax: 4 } },
+  { id: 'winter', label: 'Wintertag bei 1°', ctx: { occasion: 'alltag', tMin: -2, tMax: 3 } },
+  { id: 'winter-schick', label: 'Schicker Winterabend', ctx: { occasion: 'ausgehen', tMin: -1, tMax: 4 } },
 ];
 
 interface Idea { type: TypeId; color: ColorName; name: string; material: string; styles: StyleTag[]; hex?: string; pattern?: Pattern; fit?: Fit }
@@ -75,7 +75,7 @@ export interface Gap {
   id: string;
   piece: Piece;
   name: string;
-  /** New good outfits over all situations, each combination counted once */
+  /** New good outfits over all situations, each look counted once, coats ignored */
   newOutfits: number;
   /** Situations that profit most */
   helps: { situation: Situation; before: number; after: number }[];
@@ -116,10 +116,11 @@ export function findGaps(wardrobe: Piece[], base: Context = {}, limit = 8, now: 
       if (!fresh.length) continue;
       const after = before + fresh.length;
       helps.push({ situation, before, after });
-      // Rare situations count more, covered ones barely
-      value += gain(Math.min(before, ENOUGH * 3), Math.min(after, ENOUGH * 6));
+      // Only thin situations decide the order, among equals the plain number of new outfits does
+      if (before < ENOUGH) value += gain(before, after);
       for (const o of fresh) {
-        seen.add(o.pieces.map((p) => p.id).sort().join());
+        // The same look with another coat on top is not a new look
+        seen.add(o.pieces.filter((p) => p === piece || info(p).slot !== 'jacket').map((p) => p.id).sort().join());
         for (const p of o.pieces) if (p.id !== piece.id) partner.set(p.id, (partner.get(p.id) ?? 0) + 1);
       }
     }
@@ -130,7 +131,7 @@ export function findGaps(wardrobe: Piece[], base: Context = {}, limit = 8, now: 
       partners: [...partner].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([id]) => id),
     });
   }
-  scored.sort((a, b) => b.value - a.value);
+  scored.sort((a, b) => b.value - a.value || b.newOutfits - a.newOutfits);
   // Not three blue trousers in a row: at most two ideas per slot, one per type
   const perSlot = new Map<string, number>(), types = new Set<string>();
   const out: Gap[] = [];

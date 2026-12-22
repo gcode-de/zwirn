@@ -3,11 +3,11 @@ import { buildApp } from './app.ts';
 import { config } from './config.ts';
 import { Db } from './db.ts';
 import { Store } from './store.ts';
-import { Vision } from './vision.ts';
+import { VisionThread } from './vision-thread.ts';
 
 const db = new Db(config.dataDir);
 await bootstrap(db, config.user, config.password, console.log);
-const store = new Store(db, new Vision(config.modelDir, config.threads), config.dataDir);
+const store = new Store(db, new VisionThread(config.modelDir, config.threads), config.dataDir);
 const app = await buildApp(db, store, { webDir: config.webDir, logger: true });
 await app.listen({ host: config.host, port: config.port });
 console.log(`Stilkompass ${config.revision} auf http://${config.host}:${config.port}`);

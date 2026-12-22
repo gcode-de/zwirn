@@ -35,25 +35,28 @@ export interface Packing {
   warnings: string[];
 }
 
-/** Spread the activities over the days: a main activity by day, going out in the evening. */
+/** Spreads the activities evenly. Two on one day only when they do not fit otherwise, never the same one twice. */
 function schedule(trip: Trip): TripEvent[] {
   const evening: OccasionId[] = ['ausgehen', 'feier'];
-  const day: TripEvent[] = [], night: TripEvent[] = [];
-  const left = Object.entries(trip.activities).filter(([, n]) => n! > 0).map(([id, n]) => ({ id: id as OccasionId, n: Math.min(n!, trip.days) }));
-  const daily = left.filter((a) => !evening.includes(a.id));
-  for (let d = 0; d < trip.days; d++) {
-    // The activity with the most days left goes first, alternating where it can
-    const next = daily.filter((a) => a.n > 0).sort((a, b) => b.n - a.n || (day.at(-1)?.occasion === a.id ? 1 : -1))[0];
-    if (next) next.n--;
-    day.push({ day: d, occasion: next?.id ?? 'alltag' });
+  const plan: OccasionId[][] = Array.from({ length: trip.days }, () => []);
+  const wanted = (Object.entries(trip.activities) as [OccasionId, number][]).filter(([, n]) => n > 0)
+    // Special plans pick their days first, plain days fill what is left, evenings come on top
+    .sort(([a], [b]) => Number(evening.includes(a)) - Number(evening.includes(b)) || Number(a === 'alltag') - Number(b === 'alltag'));
+  const daytime = (d: number) => plan[d].filter((x) => !evening.includes(x)).length;
+  for (const [id, n] of wanted) {
+    const night = evening.includes(id);
+    for (let i = 0; i < Math.min(n, trip.days); i++) {
+      const ideal = ((i + 0.5) * trip.days) / n - 0.5;
+      const free = plan.map((_, d) => d).filter((d) => !plan[d].includes(id));
+      const load = (d: number) => (night ? plan[d].length - daytime(d) : daytime(d));
+      const d = free.sort((x, y) => load(x) - load(y) || Math.abs(x - ideal) - Math.abs(y - ideal))[0];
+      plan[d].push(id);
+    }
   }
-  // Whatever did not fit becomes a second programme on a day
-  for (const a of daily) for (let i = 0; a.n > 0 && i < trip.days; i++, a.n--) night.push({ day: i, occasion: a.id });
-  for (const id of evening) {
-    const n = left.find((a) => a.id === id)?.n ?? 0;
-    for (let i = 0; i < n; i++) night.push({ day: Math.min(trip.days - 1, Math.floor(((i + 0.5) * trip.days) / n)), occasion: id });
-  }
-  return [...day, ...night].sort((a, b) => a.day - b.day);
+  return plan.flatMap((list, day) => {
+    const day1 = daytime(day) ? list : (['alltag', ...list] as OccasionId[]);
+    return day1.sort((a, b) => Number(evening.includes(a)) - Number(evening.includes(b))).map((occasion) => ({ day, occasion }));
+  });
 }
 
 const HEAVY = 3;
@@ -61,6 +64,17 @@ const HEAVY = 3;
 export function planTrip(wardrobe: Piece[], trip: Trip): Packing {
   const excluded = new Set(trip.excluded), pinned = new Set(trip.pinned);
   const usable = wardrobe.filter((p) => !excluded.has(p.id));
+  const warnings: string[] = [];
+  // Rain needs one waterproof layer, not a rain outfit for every day. It is packed first,
+  // so the outfits can use it before a second jacket joins.
+  if (trip.rain) {
+    const target = trip.tMin < 5 ? 6 : 2;
+    const off = (p: Piece) => Math.abs(warmthOf(p) - target);
+    const coat = usable.filter((p) => info(p).slot === 'jacket' && rainproof(p) && off(p) < 3.5).sort((a, b) => Number(pinned.has(b.id)) - Number(pinned.has(a.id)) || off(a) - off(b))[0];
+    if (coat) pinned.add(coat.id);
+    else warnings.push(target > 3 ? 'Für Schnee und Regen fehlt dir eine warme, wasserdichte Jacke.' : 'Für Regen fehlt dir eine leichte, wasserdichte Jacke.');
+  }
+
   const events = schedule(trip);
   const pair = pairScorer(trip.taste);
   const ctxFor = (occasion: OccasionId): Context => ({ occasion, tMin: trip.tMin, tMax: trip.tMax, rain: false, styles: trip.styles, taste: trip.taste });
@@ -131,16 +145,7 @@ export function planTrip(wardrobe: Piece[], trip: Trip): Packing {
   }
 
   const bag = plan.bag;
-  const warnings: string[] = [];
 
-  // Rain needs one waterproof layer, not a rain outfit for every day
-  if (trip.rain && ![...bag.values()].some((p) => info(p).slot === 'jacket' && rainproof(p))) {
-    const target = trip.tMin < 5 ? 6 : 2;
-    const off = (p: Piece) => Math.abs(warmthOf(p) - target);
-    const coat = usable.filter((p) => info(p).slot === 'jacket' && rainproof(p) && off(p) < 3.5).sort((a, b) => off(a) - off(b))[0];
-    if (coat) bag.set(coat.id, coat);
-    else warnings.push(target > 3 ? 'Für Schnee und Regen fehlt dir eine warme, wasserdichte Jacke.' : 'Für Regen fehlt dir eine leichte, wasserdichte Jacke.');
-  }
   const s = bySlot(usable);
   if (trip.tMax >= 17 && ![...bag.values()].some((p) => p.type === 'sonnenbrille')) {
     const g = s.glasses[0];
