@@ -227,7 +227,8 @@ function mainParts(m: Mask): Uint8Array {
 export async function exposure(photo: Buffer): Promise<number> {
   const { data } = await sharp(photo).rotate().flatten({ background: '#fff' }).resize(96, 96, { fit: 'fill' }).greyscale().raw().toBuffer({ resolveWithObject: true });
   const v = [...data].sort((a, b) => a - b)[Math.floor(data.length * 0.97)];
-  return Math.min(1.3, Math.max(1, 245 / Math.max(1, v)));
+  // Without anything light in the picture there is no hint of how bright it was
+  return v < 165 ? 1 : Math.min(1.3, Math.max(1, 245 / v));
 }
 
 /** Main colours of a cut-out, largest first. */

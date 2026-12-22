@@ -11,7 +11,7 @@ const MODELS = [
   },
   { // Apache-2.0, github.com/marqo-ai/marqo-FashionCLIP
     file: 'fashion-siglip-vision-int8.onnx', sha256: 'f1009cfce0eedd409f601e8351eedab72e8529641105eee6517821a9a634a2f4',
-    url: 'https://huggingface.co/Marqo/marqo-fashionSigLIP/resolve/c56244cc94f92419e8369fa71efdaf403b124ce8/onnx/vision_model_int8.onnx',
+    url: 'https://huggingface.co/Marqo/marqo-fashionSigLIP/resolve/c56244cc94f92419e8369fa71efdaf403b124ce8/onnx/vision_model_quantized.onnx',
   },
 ];
 const hash = (b: Buffer) => createHash('sha256').update(b).digest('hex');
