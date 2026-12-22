@@ -1,6 +1,7 @@
 // Local models: BiRefNet cuts the garment out, FashionSigLIP names what it is.
 // Both run on the CPU, nothing leaves the machine.
 import { readFileSync } from 'node:fs';
+import { freemem } from 'node:os';
 import { join } from 'node:path';
 import * as ort from 'onnxruntime-node';
 import sharp from 'sharp';
@@ -63,7 +64,8 @@ export class Vision {
   /** Cuts out the garment. `ok` is false when the result looks implausible. */
   async cutout(input: Buffer): Promise<{ png: Buffer; ok: boolean }> {
     // Failing here with a reason beats the kernel killing this or a neighbouring container
-    const free = process.availableMemory() / 2 ** 30;
+    // The container limit and what the host really has left
+    const free = Math.min(process.availableMemory(), freemem()) / 2 ** 30;
     if (free < NEED_GB - (this.cut ? 0.8 : 0)) throw new MemoryError(`Fürs Freistellen fehlt Arbeitsspeicher: ${free.toFixed(1)} von ${NEED_GB} GB sind frei. Gib dem Container mehr Speicher und lade das Foto noch einmal hoch.`);
     const img = await toRgb(input, 1600);
     let box = { left: 0, top: 0, width: img.width, height: img.height };

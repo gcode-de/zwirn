@@ -1,0 +1,38 @@
+[Unit]
+Description=Stilkompass, digitaler Kleiderschrank
+After=network-online.target
+Wants=network-online.target
+
+[Container]
+Image=docker.io/REPLACE_USER/stilkompass:latest
+ContainerName=stilkompass
+# Holt neue Images über podman-auto-update.timer und kehrt zum alten zurück, wenn der Healthcheck scheitert
+AutoUpdate=registry
+PublishPort=4180:4180
+Volume=stilkompass-data.volume:/data
+Environment=SK_USER=samuel
+Environment=TZ=Europe/Berlin
+Environment=SK_THREADS=4
+# Optional statt der Eingabe in der App:
+# Secret=stilkompass-ai,type=env,target=SK_AI_KEY
+ReadOnly=true
+Tmpfs=/tmp
+DropCapability=ALL
+NoNewPrivileges=true
+RunInit=true
+# Spitzenbedarf beim Freistellen: 4,2 GB. In Ruhe unter 200 MB.
+PodmanArgs=--memory=6g
+HealthCmd=["node","-e","fetch('http://127.0.0.1:4180/healthz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+HealthInterval=10s
+HealthTimeout=5s
+HealthRetries=6
+HealthStartPeriod=20s
+Notify=healthy
+
+[Service]
+Restart=always
+RestartSec=5
+TimeoutStartSec=600
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,51 @@
+# Stilkompass
+
+Digitaler Kleiderschrank für den eigenen Server. Fotos rein, Outfits raus.
+
+- **Aufnehmen:** Fotografieren, Stapel hochladen, Bild einfügen oder Shop-Link einwerfen. Freistellen und Erkennen laufen lokal auf dem Server, ohne Schlüssel und ohne Kosten.
+- **Heute:** Vorschläge nach Wetter und Anlass, mit Punktzahl und Begründung. Was gestern getragen wurde, rutscht nach hinten.
+- **Kombinieren:** Teile festhalten, den Rest mischen. Unter jedem Teil steht, wie gut es zu den gewählten passt.
+- **Was fehlt:** Welche Anschaffung die meisten neuen Outfits bringt, und für welche Situation der Schrank zu dünn ist.
+- **Reisen:** Die kleinste Packliste, die für jeden Tag und jede Aktivität ein gutes Outfit ergibt.
+- **Optional mit einem OpenCode-Schlüssel:** genauere Beschreibungen und eine saubere Frontalansicht aus schrägen Fotos.
+
+## Installieren
+
+Voraussetzungen: Podman ab 5.4 mit systemd, x86_64, 5 GB freier Arbeitsspeicher (nur beim Freistellen, danach unter 200 MB).
+
+Auf dem Podman-Host als root:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/gcode-de/stilkompass/main/infrastructure/podman/install.sh -o install.sh
+sh install.sh
+```
+
+Das Skript nennt am Ende Adresse und Einmalpasswort. Alles Weitere (HTTPS, Updates, Sicherung, KI-Schlüssel, Kurzbefehl, MCP) steht in [docs/betrieb.md](docs/betrieb.md).
+
+## Entwickeln
+
+Node ab 24, pnpm 10.
+
+```sh
+pnpm install --ignore-scripts
+pnpm models          # lädt die zwei Modelle, 570 MB, mit Prüfsumme
+SK_USER=ich SK_PASSWORD=ein-testpasswort pnpm dev
+pnpm dev:web         # zweites Terminal, http://localhost:5173
+pnpm check           # Typen, Tests, Build
+pnpm build:demo      # Demo ohne Server, Daten aus src/web/public/demo
+```
+
+| Ordner | Inhalt |
+| --- | --- |
+| `src/style` | Stil-Logik: Farben, Regeln, Punkte, Outfits, Lücken, Reisen. Reines TypeScript, läuft im Browser und auf dem Server |
+| `src/server` | Fastify, SQLite, Bildverarbeitung, Modelle, KI-Anbindung, MCP |
+| `src/web` | React-Oberfläche |
+| `infrastructure` | Dockerfile, Quadlet, Installationsskript |
+
+Der Server startet TypeScript direkt mit Node, es gibt keinen Build-Schritt dafür.
+
+## Modelle und Daten
+
+- Freistellen: [BiRefNet](https://github.com/ZhengPeng7/BiRefNet) (MIT), 512er Variante
+- Erkennen: [Marqo-FashionSigLIP](https://github.com/marqo-ai/marqo-FashionCLIP) (Apache 2.0). Trifft auf 1.722 echten Handyfotos aus dem [Clothing Dataset](https://github.com/alexeygrigorev/clothing-dataset) (CC0) in 91 % die richtige Kleidungsart
+- Wetter: [Open-Meteo](https://open-meteo.com), nur Koordinaten und Datum werden übertragen
