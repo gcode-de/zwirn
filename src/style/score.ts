@@ -17,7 +17,7 @@ export interface Occasion {
 
 export const OCCASIONS: Record<OccasionId, Occasion> = {
   alltag: { label: 'Alltag', min: 1.7, max: 3.3, avoid: ['sportshorts', 'badehose', 'wanderschuhe'] },
-  arbeit: { label: 'Arbeit', min: 2.4, max: 3.9, avoid: ['tanktop', 'jogginghose', 'sportshorts', 'badehose', 'shorts', 'jeansshorts', 'sandalen', 'laufschuhe', 'wanderschuhe', 'cap'] },
+  arbeit: { label: 'Arbeit', min: 2.4, max: 3.9, avoid: ['tanktop', 'hoodie', 'jogginghose', 'sportshorts', 'badehose', 'shorts', 'jeansshorts', 'sandalen', 'laufschuhe', 'wanderschuhe', 'cap'] },
   ausgehen: { label: 'Ausgehen', min: 2.4, max: 3.8, avoid: ['tanktop', 'jogginghose', 'sportshorts', 'badehose', 'laufschuhe', 'wanderschuhe', 'sandalen'] },
   feier: { label: 'Feier', min: 3.3, max: 5, avoid: ['tanktop', 'hoodie', 'sweatshirt', 'jogginghose', 'sportshorts', 'badehose', 'shorts', 'jeansshorts', 'laufschuhe', 'wanderschuhe', 'sandalen', 'cap', 'regenjacke'] },
   sport: { label: 'Sport', min: 1, max: 1.8, types: ['laufschuhe', 'sportshorts', 'jogginghose', 'tshirt', 'tanktop', 'longsleeve', 'hoodie', 'sweatshirt', 'regenjacke', 'cap', 'tasche', 'sneaker'] },
