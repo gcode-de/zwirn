@@ -33,7 +33,9 @@ async function call(key: string, model: string, parts: Part[], generationConfig:
   const body = (await res.text()).slice(0, 500);
   console.error(`AI ${model} HTTP ${res.status}: ${body}`);
   if (res.status === 400) throw Object.assign(new AiError('Die KI hat die Anfrage nicht verstanden.'), { status: 400 });
-  if (res.status === 401 || res.status === 403) throw fatal('Der KI-Schlüssel wurde abgelehnt. Prüf ihn in den Einstellungen.');
+  // The key is fine, but the model is switched off in the workspace
+  if (res.status === 403 || (res.status === 401 && /model/i.test(body))) throw fatal(`Dein KI-Schlüssel darf „${model}“ nicht nutzen. ${direct ? 'Prüf die Freigaben des Schlüssels.' : 'Schalte das Modell in der OpenCode Console unter API › Models frei.'}`);
+  if (res.status === 401) throw fatal('Der KI-Schlüssel wurde abgelehnt. Prüf ihn in den Einstellungen.');
   if (res.status === 402) throw fatal('Dein KI-Guthaben ist aufgebraucht.');
   // Many pictures at once run into limits, a short break is usually enough
   if ((res.status === 429 || res.status === 503) && tries > 1) {

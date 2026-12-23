@@ -1,5 +1,5 @@
 // Scores an outfit from 0 to 100 and says why, in words a person would use.
-import { formalityOf, info, needsIron, rainproof, warmthOf, type Piece, type StyleTag, type TypeId } from './catalog.ts';
+import { formalityOf, info, needsIron, rainproof, TYPES, warmthOf, type Piece, type StyleTag, type TypeId } from './catalog.ts';
 import { colorDistance, colorName, hueDistance, isNeutral, lch, type ColorName } from './color.ts';
 
 export interface Reason { good: boolean; text: string; weight: number }
@@ -13,6 +13,8 @@ export interface Occasion {
   max: number;
   types?: TypeId[];
   avoid?: TypeId[];
+  /** The shoes made for it */
+  gear?: TypeId;
 }
 
 export const OCCASIONS: Record<OccasionId, Occasion> = {
@@ -20,9 +22,9 @@ export const OCCASIONS: Record<OccasionId, Occasion> = {
   arbeit: { label: 'Arbeit', min: 2.4, max: 3.9, avoid: ['tanktop', 'hoodie', 'jogginghose', 'sportshorts', 'badehose', 'shorts', 'jeansshorts', 'sandalen', 'laufschuhe', 'wanderschuhe', 'cap'] },
   ausgehen: { label: 'Ausgehen', min: 2.4, max: 3.8, avoid: ['tanktop', 'jogginghose', 'sportshorts', 'badehose', 'laufschuhe', 'wanderschuhe', 'sandalen'] },
   feier: { label: 'Feier', min: 3.3, max: 5, avoid: ['tanktop', 'hoodie', 'sweatshirt', 'jogginghose', 'sportshorts', 'badehose', 'shorts', 'jeansshorts', 'laufschuhe', 'wanderschuhe', 'sandalen', 'cap', 'regenjacke'] },
-  sport: { label: 'Sport', min: 1, max: 1.8, types: ['laufschuhe', 'sportshorts', 'jogginghose', 'tshirt', 'tanktop', 'longsleeve', 'hoodie', 'sweatshirt', 'regenjacke', 'cap', 'tasche', 'sneaker'] },
+  sport: { label: 'Sport', min: 1, max: 1.8, types: ['laufschuhe', 'sportshorts', 'jogginghose', 'tshirt', 'tanktop', 'longsleeve', 'hoodie', 'sweatshirt', 'regenjacke', 'cap', 'tasche', 'sneaker'], gear: 'laufschuhe' },
   strand: { label: 'Strand', min: 1, max: 2.6, types: ['badehose', 'sportshorts', 'shorts', 'jeansshorts', 'tshirt', 'tanktop', 'kurzarmhemd', 'polo', 'hoodie', 'sweatshirt', 'sandalen', 'sneaker', 'loafer', 'sonnenbrille', 'cap', 'hut', 'tasche', 'overshirt'] },
-  wandern: { label: 'Wandern', min: 1, max: 2.2, types: ['wanderschuhe', 'boots', 'laufschuhe', 'sneaker', 'tshirt', 'longsleeve', 'tanktop', 'hoodie', 'sweatshirt', 'pullover', 'regenjacke', 'winterjacke', 'uebergangsjacke', 'steppweste', 'shorts', 'sportshorts', 'jogginghose', 'chino', 'cap', 'muetze', 'sonnenbrille'] },
+  wandern: { label: 'Wandern', min: 1, max: 2.2, types: ['wanderschuhe', 'boots', 'laufschuhe', 'sneaker', 'tshirt', 'longsleeve', 'tanktop', 'polo', 'hoodie', 'sweatshirt', 'pullover', 'fleecejacke', 'regenjacke', 'winterjacke', 'uebergangsjacke', 'bomberjacke', 'steppweste', 'shorts', 'sportshorts', 'jogginghose', 'chino', 'jeans', 'cap', 'muetze', 'sonnenbrille'], gear: 'wanderschuhe' },
   zuhause: { label: 'Zuhause', min: 1, max: 2.4 },
 };
 
@@ -222,6 +224,12 @@ for (const [as, bs, score, text] of RULES) for (const a of as) for (const b of b
 
 // ---------- Pair score, cached per run ----------
 
+/** On a hike nobody cares whether hiking boots suit the chinos: the right shoes break no style rule. */
+export function madeFor(ctx: Context, a: Piece, b: Piece): boolean {
+  const gear = ctx.occasion && OCCASIONS[ctx.occasion].gear;
+  return !!gear && (a.type === gear || b.type === gear);
+}
+
 /** How much a pair's colours matter. Neighbours on the body count more. */
 function pairWeight(a: Piece, b: Piece): number {
   const s = new Set([info(a).slot, info(b).slot]);
@@ -247,6 +255,8 @@ export interface PairScore {
   rule: number;
   taste: number;
   reasons: Reason[];
+  /** The one of the reasons that names a broken rule */
+  clash?: Reason;
 }
 
 export function scorePair(a: Piece, b: Piece, taste?: ReadonlyMap<string, number>): PairScore {
@@ -255,10 +265,11 @@ export function scorePair(a: Piece, b: Piece, taste?: ReadonlyMap<string, number
   const [color, ct] = colorPair(a, b);
   if (ct && Math.abs(color * weight) > 0.12) reasons.push({ good: color > 0, text: ct, weight: Math.abs(color * weight) });
   const [rule, rt] = RULE_MAP.get(pairKey(a.type, b.type)) ?? [0];
-  if (rt) reasons.push({ good: rule > 0, text: rt, weight: Math.abs(rule) * (rule < 0 ? 1.5 : 1) });
+  const why: Reason | undefined = rt ? { good: rule > 0, text: rt, weight: Math.abs(rule) * (rule < 0 ? 1.5 : 1) } : undefined;
+  if (why) reasons.push(why);
   const learned = taste?.get(pairKey(a.id, b.id)) ?? 0;
   if (learned) reasons.push({ good: learned > 0, text: learned > 0 ? 'Diese Kombination mochtest du schon' : 'Diese Kombination gefiel dir zuletzt nicht', weight: Math.abs(learned) });
-  return { color, weight, rule, taste: learned, reasons };
+  return { color, weight, rule, taste: learned, reasons, ...(why && rule < 0 && { clash: why }) };
 }
 
 /** Memoises pair scores for one wardrobe so thousands of outfits stay fast. */
@@ -359,7 +370,7 @@ function legs(bottom: Piece | undefined, shoes: Piece | undefined, tMax: number,
   if (bottom && warmthOf(bottom) < 1.5 && tMax < 21) add(-0.25 * (21 - tMax), 'Für kurze Hosen ist es zu kalt');
   if (bottom && warmthOf(bottom) >= 2 && tMax >= 28) add(-0.12 * (tMax - 26), 'Bei der Hitze wäre eine kurze Hose angenehmer');
   if (shoes && warmthOf(shoes) < 1 && tMax < 20) add(-1, 'Für offene Schuhe ist es zu kalt');
-  if (shoes && warmthOf(shoes) >= 3 && tMax >= 25) add(-0.9, 'Die Schuhe sind für die Wärme zu schwer');
+  if (shoes && shoes.type !== 'wanderschuhe' && warmthOf(shoes) >= 3 && tMax >= 25) add(-0.9, 'Die Schuhe sind für die Wärme zu schwer');
 }
 
 function weather(pieces: Piece[], ctx: Context, explain: boolean, add: Add) {
@@ -412,7 +423,7 @@ export function ceiling(pieces: Piece[], half: 'upper' | 'lower', ctx: Context, 
       const q = pair(p, pieces[j]);
       color += q.color * q.weight; weights += q.weight;
       worst = Math.min(worst, q.color * q.weight);
-      if (q.rule < 0) clashes += q.rule;
+      if (q.rule < 0 && !madeFor(ctx, p, pieces[j])) clashes += q.rule;
     }
   }
   // At most 6 more weight points with perfect colours can join
@@ -445,10 +456,11 @@ function rate(pieces: Piece[], ctx: Context, pair: PairFn, explain: boolean, min
       color += p.color * p.weight;
       weights += p.weight;
       worst = Math.min(worst, p.color * p.weight);
+      const geared = p.rule < 0 && madeFor(ctx, pieces[i], pieces[j]);
       if (p.rule > 0) fits += p.rule;
-      else clashes += p.rule;
+      else if (!geared) clashes += p.rule;
       taste += p.taste;
-      if (explain) for (const r of p.reasons) reasons.push(r);
+      if (explain) for (const r of p.reasons) if (!geared || r !== p.clash) reasons.push(r);
     }
   }
   if (weights) sum += (color / weights) * 1.6;
@@ -512,7 +524,11 @@ function rate(pieces: Piece[], ctx: Context, pair: PairFn, explain: boolean, min
     for (const p of wrong) add(-1.3, explain && `${info(p).label} passt nicht zu „${o.label}“`);
     if (avg < o.min) add(-(o.min - avg) * 1.4, explain && `Zu leger für „${o.label}“`);
     else if (avg > o.max) add(-(avg - o.max) * 1.4, explain && `Zu schick für „${o.label}“`);
-    else if (!wrong.length) add(0.2, explain && `Passt zu „${o.label}“`);
+    else if (!wrong.length) add(0.2, explain && !(o.gear && f.length && main.some((p) => p.type === o.gear)) && `Passt zu „${o.label}“`);
+    const shoes = main.find((p) => info(p).slot === 'shoes');
+    if (o.gear && shoes?.type === o.gear) { if (explain) reasons.push({ good: true, text: `${info(shoes).label} sind genau dafür gemacht`, weight: 1 }); }
+    else if (o.gear && shoes) add(shoes.type === 'boots' ? -0.45 : -0.8, explain && `${TYPES[o.gear].label} wären hier die bessere Wahl`);
+    if (ctx.occasion === 'wandern' && main.some((p) => p.type === 'jeans')) add(-0.4, 'Jeans saugen sich beim Wandern voll und trocknen langsam');
   }
 
   weather(pieces, ctx, explain, add);

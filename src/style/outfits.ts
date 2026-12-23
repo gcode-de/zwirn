@@ -1,6 +1,6 @@
 // Builds outfits from a wardrobe: enumerate, score, then pick a varied top list.
 import { info, rainproof, warmthOf, type Piece, type Slot, type TypeId } from './catalog.ts';
-import { ceiling, isInside, OCCASIONS, pairScorer, quickScore, scoreOutfit, warmthNeed, type Context, type PairFn, type Reason } from './score.ts';
+import { ceiling, isInside, madeFor, OCCASIONS, pairScorer, quickScore, scoreOutfit, warmthNeed, type Context, type PairFn, type Reason } from './score.ts';
 
 export interface Outfit { pieces: Piece[]; score: number; reasons: Reason[] }
 
@@ -45,7 +45,10 @@ function slots(wardrobe: Piece[], ctx: Context, fixed: string[]) {
   const s = bySlot(core);
   const pick = (slot: Slot) => {
     const locked = s[slot].filter((p) => must.has(p.id));
-    return locked.length ? locked : s[slot];
+    if (locked.length) return locked;
+    // Whoever owns hiking boots wants them on for the hike
+    const gear = slot === 'shoes' && ctx.occasion ? s.shoes.filter((p) => p.type === OCCASIONS[ctx.occasion!].gear) : [];
+    return gear.length ? gear : s[slot];
   };
   return { must, core, pick };
 }
@@ -103,7 +106,7 @@ export function generate(wardrobe: Piece[], o: GenerateOptions = {}): Outfit[] {
   const out: Outfit[] = [];
   for (const bottom of pick('bottom')) {
     for (const shoes of pick('shoes')) {
-      if (pair(bottom, shoes).rule < -0.75 && !(must.has(bottom.id) && must.has(shoes.id))) continue;
+      if (pair(bottom, shoes).rule < -0.75 && !madeFor(ctx, bottom, shoes) && !(must.has(bottom.id) && must.has(shoes.id))) continue;
       if (minScore && ceiling([bottom, shoes], 'lower', ctx, pair) < minScore) continue;
       for (const parts of upper) {
         const pieces = [...parts, bottom, shoes];

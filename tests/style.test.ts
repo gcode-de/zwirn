@@ -199,3 +199,18 @@ test('trousers worn for days lead the list, others follow', () => {
   assert.equal(new Set(list.map((o) => o.pieces.map((p) => p.id).sort().join())).size, 12);
   assert.deepEqual(lineup(all, 12, 'gibt-es-nicht'), lineup(all, 12));
 });
+
+test('hiking boots lead on a hike, whatever they do to the chinos', () => {
+  const boots = { ...byId('laufschuhe')[0], id: 'wander', type: 'wanderschuhe' as const, warmth: undefined };
+  const all = [...wardrobe, boots];
+  for (const [tMin, tMax] of [[2, 6], [14, 24]]) {
+    const list = lineup(generate(all, { ctx: { occasion: 'wandern', tMin, tMax, styles: [...styles] }, minScore: 40 }), 12);
+    assert.ok(list.length >= 6, `${tMin}: ${list.length}`);
+    assert.ok(list.every((o) => o.pieces.includes(boots)));
+    assert.ok(list[0].score >= 70, `${tMin}: ${list[0].score}`);
+    assert.ok(list.every((o) => !o.reasons.some((r) => /Linie der Hose|Trainingsoutfit/.test(r.text))));
+  }
+  // Without them other shoes will do, and in everyday life the rule still holds
+  assert.ok(generate(wardrobe, { ctx: { occasion: 'wandern', tMin: 8, tMax: 14 }, minScore: 40 }).length);
+  assert.ok(!generate(all, { ctx: { occasion: 'alltag' }, minScore: 40 }).some((o) => o.pieces.includes(boots)));
+});
