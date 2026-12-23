@@ -102,7 +102,7 @@ export function patchAttrs(old: Attrs, patch: unknown): Attrs {
   if (isTypeId(p.type) && p.type !== a.type) {
     a.type = p.type;
     // Values that described the old type no longer hold
-    delete a.formality; delete a.warmth; delete a.rain; delete a.iron;
+    delete a.formality; delete a.warmth; delete a.rain; delete a.iron; delete a.trail;
   }
   if (Array.isArray(p.colors)) {
     const c = p.colors.filter((x) => isHex(x?.hex)).slice(0, 4).map((x) => ({ hex: String(x.hex).toLowerCase(), share: num(x.share, 0, 1) ?? 0 }));
@@ -122,7 +122,7 @@ export function patchAttrs(old: Attrs, patch: unknown): Attrs {
     if (p[k] === null) delete a[k];
     else { const v = num(p[k], min, max); if (v !== undefined) a[k] = v; }
   }
-  for (const k of ['favorite', 'rain', 'iron'] as const) {
+  for (const k of ['favorite', 'rain', 'iron', 'trail'] as const) {
     if (p[k] === null) delete a[k];
     else if (typeof p[k] === 'boolean') a[k] = p[k];
   }

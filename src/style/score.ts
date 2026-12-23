@@ -1,5 +1,5 @@
 // Scores an outfit from 0 to 100 and says why, in words a person would use.
-import { formalityOf, info, needsIron, rainproof, TYPES, warmthOf, type Piece, type StyleTag, type TypeId } from './catalog.ts';
+import { formalityOf, hikes, info, needsIron, rainproof, TYPES, warmthOf, type Piece, type StyleTag, type TypeId } from './catalog.ts';
 import { colorDistance, colorName, hueDistance, isNeutral, lch, type ColorName } from './color.ts';
 
 export interface Reason { good: boolean; text: string; weight: number }
@@ -224,11 +224,13 @@ for (const [as, bs, score, text] of RULES) for (const a of as) for (const b of b
 
 // ---------- Pair score, cached per run ----------
 
+/** How well shoes do the job on a hike or at sports: 2 made for it, 1 good enough, 0 neither. */
+export const geared = (o: OccasionId | undefined, p: Piece): 0 | 1 | 2 =>
+  !o || !OCCASIONS[o].gear || info(p).slot !== 'shoes' || (o === 'wandern' && !hikes(p)) ? 0 : p.type === OCCASIONS[o].gear ? 2 : o === 'wandern' ? 1 : 0;
 /** On a hike nobody cares whether hiking boots suit the chinos: the right shoes break no style rule. */
-export function madeFor(ctx: Context, a: Piece, b: Piece): boolean {
-  const gear = ctx.occasion && OCCASIONS[ctx.occasion].gear;
-  return !!gear && (a.type === gear || b.type === gear);
-}
+export const madeFor = (ctx: Context, a: Piece, b: Piece) => geared(ctx.occasion, a) + geared(ctx.occasion, b) > 0;
+/** Does the type belong to the occasion at all? */
+export const belongs = (o: OccasionId, p: Piece) => geared(o, p) > 0 || !(OCCASIONS[o].avoid?.includes(p.type) || (OCCASIONS[o].types && !OCCASIONS[o].types.includes(p.type)));
 
 /** How much a pair's colours matter. Neighbours on the body count more. */
 function pairWeight(a: Piece, b: Piece): number {
@@ -366,11 +368,11 @@ function layers(pieces: Piece[], ctx: Context, tMin: number, tMax: number, expla
 
 }
 
-function legs(bottom: Piece | undefined, shoes: Piece | undefined, tMax: number, add: Add) {
+function legs(bottom: Piece | undefined, shoes: Piece | undefined, ctx: Context, tMax: number, add: Add) {
   if (bottom && warmthOf(bottom) < 1.5 && tMax < 21) add(-0.25 * (21 - tMax), 'Für kurze Hosen ist es zu kalt');
   if (bottom && warmthOf(bottom) >= 2 && tMax >= 28) add(-0.12 * (tMax - 26), 'Bei der Hitze wäre eine kurze Hose angenehmer');
   if (shoes && warmthOf(shoes) < 1 && tMax < 20) add(-1, 'Für offene Schuhe ist es zu kalt');
-  if (shoes && shoes.type !== 'wanderschuhe' && warmthOf(shoes) >= 3 && tMax >= 25) add(-0.9, 'Die Schuhe sind für die Wärme zu schwer');
+  if (shoes && warmthOf(shoes) >= 3 && ctx.occasion !== 'wandern' && tMax >= 25) add(-0.9, 'Die Schuhe sind für die Wärme zu schwer');
 }
 
 function weather(pieces: Piece[], ctx: Context, explain: boolean, add: Add) {
@@ -379,7 +381,7 @@ function weather(pieces: Piece[], ctx: Context, explain: boolean, add: Add) {
   layers(pieces, ctx, tMin, tMax, explain, add);
   const shoes = pieces.find((p) => info(p).slot === 'shoes');
   // Nobody wears shorts in winter because the room is warm
-  legs(pieces.find((p) => info(p).slot === 'bottom'), shoes, tMax - Math.max(0, (ctx.feel ?? 0) - 4), add);
+  legs(pieces.find((p) => info(p).slot === 'bottom'), shoes, ctx, tMax - Math.max(0, (ctx.feel ?? 0) - 4), add);
   if (ctx.rain) {
     const outer = pieces.find((p) => info(p).slot === 'coat') ?? pieces.find((p) => info(p).slot === 'jacket');
     // Without a coat it is still to be chosen
@@ -434,7 +436,7 @@ export function ceiling(pieces: Piece[], half: 'upper' | 'lower', ctx: Context, 
     const [tMin, tMax] = range(ctx);
     const add = (d: number) => { if (d < 0) sum += d; };
     if (half === 'upper') layers(pieces, ctx, tMin, tMax, false, add);
-    else legs(pieces[0], pieces[1], tMax - Math.max(0, (ctx.feel ?? 0) - 4), add);
+    else legs(pieces[0], pieces[1], ctx, tMax - Math.max(0, (ctx.feel ?? 0) - 4), add);
   }
   return curve(sum + 1e-9);
 }
@@ -456,11 +458,11 @@ function rate(pieces: Piece[], ctx: Context, pair: PairFn, explain: boolean, min
       color += p.color * p.weight;
       weights += p.weight;
       worst = Math.min(worst, p.color * p.weight);
-      const geared = p.rule < 0 && madeFor(ctx, pieces[i], pieces[j]);
+      const excused = p.rule < 0 && madeFor(ctx, pieces[i], pieces[j]);
       if (p.rule > 0) fits += p.rule;
-      else if (!geared) clashes += p.rule;
+      else if (!excused) clashes += p.rule;
       taste += p.taste;
-      if (explain) for (const r of p.reasons) if (!geared || r !== p.clash) reasons.push(r);
+      if (explain) for (const r of p.reasons) if (!excused || r !== p.clash) reasons.push(r);
     }
   }
   if (weights) sum += (color / weights) * 1.6;
@@ -520,14 +522,18 @@ function rate(pieces: Piece[], ctx: Context, pair: PairFn, explain: boolean, min
   if (ctx.occasion) {
     const o = OCCASIONS[ctx.occasion];
     const avg = f.length ? f.reduce((a, b) => a + b, 0) / f.length : 0;
-    const wrong = pieces.filter((p) => o.avoid?.includes(p.type) || (o.types && !o.types.includes(p.type)));
+    const wrong = pieces.filter((p) => !belongs(ctx.occasion!, p));
     for (const p of wrong) add(-1.3, explain && `${info(p).label} passt nicht zu „${o.label}“`);
     if (avg < o.min) add(-(o.min - avg) * 1.4, explain && `Zu leger für „${o.label}“`);
     else if (avg > o.max) add(-(avg - o.max) * 1.4, explain && `Zu schick für „${o.label}“`);
-    else if (!wrong.length) add(0.2, explain && !(o.gear && f.length && main.some((p) => p.type === o.gear)) && `Passt zu „${o.label}“`);
+    else if (!wrong.length) add(0.2, explain && !main.some((p) => geared(ctx.occasion, p) === 2) && `Passt zu „${o.label}“`);
     const shoes = main.find((p) => info(p).slot === 'shoes');
-    if (o.gear && shoes?.type === o.gear) { if (explain) reasons.push({ good: true, text: `${info(shoes).label} sind genau dafür gemacht`, weight: 1 }); }
-    else if (o.gear && shoes) add(shoes.type === 'boots' ? -0.45 : -0.8, explain && `${TYPES[o.gear].label} wären hier die bessere Wahl`);
+    if (o.gear && shoes) {
+      const fit = geared(ctx.occasion, shoes);
+      if (fit === 2 || shoes.type === 'boots') { if (explain && fit) reasons.push({ good: true, text: fit === 2 ? `${info(shoes).label} sind genau dafür gemacht` : 'Boots geben dir unterwegs Halt', weight: 1 }); }
+      if (fit === 1) add(shoes.type === 'boots' ? -0.1 : -0.7, shoes.type !== 'boots' && 'Diese Schuhe reichen nur für eine leichte Tour');
+      if (fit === 0) add(-0.8, explain && `${TYPES[o.gear].label} wären hier die bessere Wahl`);
+    }
     if (ctx.occasion === 'wandern' && main.some((p) => p.type === 'jeans')) add(-0.4, 'Jeans saugen sich beim Wandern voll und trocknen langsam');
   }
 

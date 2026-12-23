@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Archive, ArchiveRestore, ArrowLeft, Check, Heart, Plus, Link2, RotateCcw, RotateCw, Search, Shuffle, Sparkles, Trash2, Upload, X } from 'lucide-react';
 import type { Attrs, ImageUse, Item } from '../../shared.ts';
 import { toPiece } from '../../shared.ts';
-import { FITS, formalityOf, info, MATERIALS, needsIron, PATTERNS, rainproof, SLOTS, TYPE_IDS, TYPES, warmthOf, type Fit, type Pattern, type TypeId } from '../../style/catalog.ts';
+import { FITS, formalityOf, hikes, info, MATERIALS, needsIron, PATTERNS, rainproof, SLOTS, TYPE_IDS, TYPES, warmthOf, type Fit, type Pattern, type TypeId } from '../../style/catalog.ts';
 import { colorName, SWATCHES } from '../../style/color.ts';
 import { rankPartners } from '../../style/outfits.ts';
 import { Picture } from '../mat.tsx';
@@ -69,7 +69,7 @@ export function Editor({ item, change, more = false }: { item: Item; change: Ret
     <div className="editor">
       <Field label="Name">{(id) => <input id={id} value={a.name} maxLength={80} onChange={(e) => change({ name: e.target.value })} />}</Field>
       <Field label="Art" hint={a.unsure ? 'Hier war die Erkennung unsicher.' : undefined}>{(id) => (
-        <select id={id} value={a.type} onChange={(e) => change({ type: e.target.value as TypeId, formality: null, warmth: null, rain: null, iron: null })}>
+        <select id={id} value={a.type} onChange={(e) => change({ type: e.target.value as TypeId, formality: null, warmth: null, rain: null, iron: null, trail: null })}>
           {SLOTS.map((s) => <optgroup key={s.id} label={s.label}>{TYPE_IDS.filter((t) => TYPES[t].slot === s.id).map((t) => <option key={t} value={t}>{TYPES[t].label}</option>)}</optgroup>)}
         </select>)}
       </Field>
@@ -82,6 +82,7 @@ export function Editor({ item, change, more = false }: { item: Item; change: Ret
         {!['glasses'].includes(info(p).slot) && <Field label={`Wie warm? ${warmthOf(p) < 1.5 ? 'luftig' : warmthOf(p) < 3 ? 'normal' : warmthOf(p) < 5 ? 'warm' : 'sehr warm'}`}>{(id) => <input id={id} type="range" className="tape-range" min="0" max="8" step="0.2" value={warmthOf(p)} onChange={(e) => change({ warmth: Number(e.target.value) })} />}</Field>}
         {['top', 'jacket', 'bottom'].includes(info(p).slot) && <Toggle label="Muss gebügelt werden" checked={needsIron(p)} onChange={(iron) => change({ iron })} />}
         {['coat', 'jacket', 'shoes'].includes(info(p).slot) && <Toggle label="Hält Regen ab" checked={rainproof(p)} onChange={(rain) => change({ rain })} />}
+        {info(p).slot === 'shoes' && <Toggle label="Taugt zum Wandern" checked={hikes(p)} onChange={(trail) => change({ trail })} />}
         <div className="pair">
           <Field label="Marke">{(id) => <input id={id} value={a.brand ?? ''} maxLength={60} onChange={(e) => change({ brand: e.target.value || null })} />}</Field>
           <Field label="Größe">{(id) => <input id={id} value={a.size ?? ''} maxLength={30} onChange={(e) => change({ size: e.target.value || null })} />}</Field>

@@ -113,11 +113,15 @@ export interface Piece {
   rain?: boolean;
   /** Needs ironing. Shirts do unless told otherwise */
   iron?: boolean;
+  /** Shoes with enough grip for a hike, set by hand */
+  trail?: boolean;
   favorite?: boolean;
 }
 
 export const info = (p: { type: TypeId }): TypeInfo => TYPES[p.type];
 export const formalityOf = (p: Piece) => p.formality ?? TYPES[p.type].formality;
 export const warmthOf = (p: Piece) => p.warmth ?? TYPES[p.type].warmth;
+/** Good enough underfoot for a hike */
+export const hikes = (p: Piece) => p.trail ?? (p.type === 'wanderschuhe' || p.type === 'boots');
 export const needsIron = (p: Piece) => p.iron ?? (p.type === 'hemd' || p.type === 'kurzarmhemd');
 export const rainproof = (p: Piece) => p.rain ?? info(p).rain ?? false;

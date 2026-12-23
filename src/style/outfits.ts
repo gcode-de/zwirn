@@ -1,6 +1,6 @@
 // Builds outfits from a wardrobe: enumerate, score, then pick a varied top list.
 import { info, rainproof, warmthOf, type Piece, type Slot, type TypeId } from './catalog.ts';
-import { ceiling, isInside, madeFor, OCCASIONS, pairScorer, quickScore, scoreOutfit, warmthNeed, type Context, type PairFn, type Reason } from './score.ts';
+import { belongs, ceiling, geared, isInside, madeFor, pairScorer, quickScore, scoreOutfit, warmthNeed, type Context, type PairFn, type Reason } from './score.ts';
 
 export interface Outfit { pieces: Piece[]; score: number; reasons: Reason[] }
 
@@ -17,9 +17,8 @@ export function bySlot(pieces: Piece[]): BySlot {
 }
 
 const allowed = (p: Piece, ctx: Context) => {
-  const o = ctx.occasion && OCCASIONS[ctx.occasion];
   if (ctx.prefs?.[p.type] === 'nie') return false;
-  return !o || !(o.avoid?.includes(p.type) || (o.types && !o.types.includes(p.type)));
+  return !ctx.occasion || belongs(ctx.occasion, p);
 };
 
 // Knitwear and sweaters work alone; an open cardigan needs something underneath.
@@ -47,7 +46,7 @@ function slots(wardrobe: Piece[], ctx: Context, fixed: string[]) {
     const locked = s[slot].filter((p) => must.has(p.id));
     if (locked.length) return locked;
     // Whoever owns hiking boots wants them on for the hike
-    const gear = slot === 'shoes' && ctx.occasion ? s.shoes.filter((p) => p.type === OCCASIONS[ctx.occasion!].gear) : [];
+    const gear = slot === 'shoes' ? s.shoes.filter((p) => geared(ctx.occasion, p)) : [];
     return gear.length ? gear : s[slot];
   };
   return { must, core, pick };
