@@ -47,13 +47,13 @@ jobs:
           platforms: linux/amd64
           push: true
           build-args: |
-            SK_REVISION=${{ github.sha }}
+            ZWIRN_REVISION=${{ github.sha }}
           labels: |
             org.opencontainers.image.revision=${{ github.sha }}
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
           tags: |
-            ${{ secrets.DOCKERHUB_USER }}/stilkompass:latest
-            ${{ secrets.DOCKERHUB_USER }}/stilkompass:${{ github.sha }}
+            ${{ secrets.DOCKERHUB_USER }}/zwirn:latest
+            ${{ secrets.DOCKERHUB_USER }}/zwirn:${{ github.sha }}
           # Die Modelle ändern sich fast nie, der Cache spart 570 MB Download pro Lauf
           cache-from: type=gha
           cache-to: type=gha,mode=max

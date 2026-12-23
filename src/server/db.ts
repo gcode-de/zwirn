@@ -46,7 +46,7 @@ export class Db {
 
   constructor(dir: string) {
     if (dir !== ':memory:') mkdirSync(dir, { recursive: true });
-    this.raw = new DatabaseSync(dir === ':memory:' ? dir : join(dir, 'stilkompass.db'));
+    this.raw = new DatabaseSync(dir === ':memory:' ? dir : join(dir, 'zwirn.db'));
     this.raw.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;');
     const { user_version: version } = this.get<{ user_version: number }>('PRAGMA user_version')!;
     for (let v = version; v < MIGRATIONS.length; v++) {

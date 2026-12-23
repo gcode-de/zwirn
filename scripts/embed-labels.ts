@@ -63,7 +63,7 @@ const MATERIAL_PROMPTS: Record<string, string[]> = {
   Synthetik: ['shiny nylon fabric', 'technical polyester sportswear fabric'], Cord: ['corduroy fabric'], Fleece: ['fleece fabric'],
 };
 
-const dir = process.env.SK_MODELS ?? 'models';
+const dir = process.env.ZWIRN_MODELS ?? 'models';
 const json = (f: string) => JSON.parse(readFileSync(`${dir}/${f}`, 'utf8'));
 const tokenizer = new Tokenizer(json('fashion-siglip-tokenizer.json'), json('fashion-siglip-tokenizer-config.json'));
 const session = await ort.InferenceSession.create(`${dir}/fashion-siglip-text.onnx`);

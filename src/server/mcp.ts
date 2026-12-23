@@ -92,7 +92,7 @@ export async function handleMcp(msg: Rpc, deps: McpDeps, isUserError: (e: unknow
     case 'initialize': {
       const wanted = String(msg.params?.protocolVersion);
       return ok({
-        protocolVersion: VERSIONS.includes(wanted) ? wanted : VERSIONS[0], capabilities: { tools: {} }, serverInfo: { name: 'stilkompass', version: '0.1.0' },
+        protocolVersion: VERSIONS.includes(wanted) ? wanted : VERSIONS[0], capabilities: { tools: {} }, serverInfo: { name: 'zwirn', version: '0.1.0' },
         instructions: 'Kleiderschrank des Nutzers. IDs kommen aus kleidung_auflisten. Neue Teile landen im Eingang und werden dort vom Nutzer bestätigt.',
       });
     }

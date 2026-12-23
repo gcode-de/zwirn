@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-const dir = process.env.SK_MODELS ?? 'models';
+const dir = process.env.ZWIRN_MODELS ?? 'models';
 const MODELS = [
   { // MIT, github.com/ZhengPeng7/BiRefNet
     file: 'birefnet-512-fp16.onnx', sha256: '1b254749feb1edf83667a4c9da710cc1962a1980b8d0b2f4432100278c9ac0af',

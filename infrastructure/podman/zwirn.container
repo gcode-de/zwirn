@@ -1,20 +1,20 @@
 [Unit]
-Description=Stilkompass, digitaler Kleiderschrank
+Description=Zwirn, digitaler Kleiderschrank
 After=network-online.target
 Wants=network-online.target
 
 [Container]
-Image=docker.io/REPLACE_USER/stilkompass:latest
-ContainerName=stilkompass
+Image=docker.io/REPLACE_USER/zwirn:latest
+ContainerName=zwirn
 # Holt neue Images über podman-auto-update.timer und kehrt zum alten zurück, wenn der Healthcheck scheitert
 AutoUpdate=registry
 PublishPort=4180:4180
-Volume=stilkompass-data.volume:/data
-Environment=SK_USER=samuel
+Volume=zwirn-data.volume:/data
+Environment=ZWIRN_USER=samuel
 Environment=TZ=Europe/Berlin
-Environment=SK_THREADS=4
+Environment=ZWIRN_THREADS=4
 # Optional statt der Eingabe in der App:
-# Secret=stilkompass-ai,type=env,target=SK_AI_KEY
+# Secret=zwirn-ai,type=env,target=ZWIRN_AI_KEY
 ReadOnly=true
 Tmpfs=/tmp
 DropCapability=ALL

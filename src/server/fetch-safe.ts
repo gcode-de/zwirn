@@ -37,7 +37,7 @@ function open(url: URL, accept: string): Promise<IncomingMessage> {
   return new Promise((ok, fail) => {
     const req = (url.protocol === 'https:' ? httpsRequest : httpRequest)(url, {
       lookup: guardedLookup, timeout: 15e3,
-      headers: { accept, 'accept-language': 'de,en;q=0.8', 'user-agent': 'Mozilla/5.0 (compatible; Stilkompass/1.0)' },
+      headers: { accept, 'accept-language': 'de,en;q=0.8', 'user-agent': 'Mozilla/5.0 (compatible; Zwirn/1.0)' },
     }, ok);
     req.on('timeout', () => req.destroy(new FetchError('Der Shop antwortet nicht.')));
     req.on('error', (e) => fail(e instanceof FetchError ? e : new FetchError('Der Link ist nicht erreichbar.')));

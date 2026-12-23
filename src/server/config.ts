@@ -9,21 +9,21 @@ env.ORT_DISABLE_TELEMETRY = '1';
 const secret = (name: string) => env[name] || (env[`${name}_FILE`] ? readFileSync(env[`${name}_FILE`]!, 'utf8').trim() : undefined);
 
 export const config = {
-  host: env.SK_HOST ?? '127.0.0.1',
-  port: Number(env.SK_PORT ?? 4180),
-  dataDir: resolve(env.SK_DATA ?? 'data'),
-  modelDir: resolve(env.SK_MODELS ?? 'models'),
-  webDir: resolve(env.SK_WEB ?? 'dist'),
-  revision: env.SK_REVISION ?? 'dev',
-  user: env.SK_USER ?? 'admin',
-  password: secret('SK_PASSWORD'),
+  host: env.ZWIRN_HOST ?? '127.0.0.1',
+  port: Number(env.ZWIRN_PORT ?? 4180),
+  dataDir: resolve(env.ZWIRN_DATA ?? 'data'),
+  modelDir: resolve(env.ZWIRN_MODELS ?? 'models'),
+  webDir: resolve(env.ZWIRN_WEB ?? 'dist'),
+  revision: env.ZWIRN_REVISION ?? 'dev',
+  user: env.ZWIRN_USER ?? 'admin',
+  password: secret('ZWIRN_PASSWORD'),
   /** Threads for the local models. Leave some for everything else on the host. */
-  threads: Number(env.SK_THREADS ?? 4),
+  threads: Number(env.ZWIRN_THREADS ?? 4),
   ai: {
-    key: secret('SK_AI_KEY'),
+    key: secret('ZWIRN_AI_KEY'),
     /** Google's request format. Works with OpenCode Console and, with another base, with Google directly. */
-    base: env.SK_AI_BASE ?? 'https://opencode.ai/inference/google/v1beta',
-    visionModel: env.SK_AI_VISION_MODEL ?? 'gemini-3.8-flash',
-    imageModel: env.SK_AI_IMAGE_MODEL ?? 'gemini-nano-banana-3',
+    base: env.ZWIRN_AI_BASE ?? 'https://opencode.ai/inference/google/v1beta',
+    visionModel: env.ZWIRN_AI_VISION_MODEL ?? 'gemini-3.8-flash',
+    imageModel: env.ZWIRN_AI_IMAGE_MODEL ?? 'gemini-nano-banana-3',
   },
 };

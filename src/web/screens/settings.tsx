@@ -45,7 +45,7 @@ export function Settings() {
         <ul className="tokens">{tokens.map((t) => <li key={t.id}><span>{t.label}<small>{t.lastUsedAt ? `zuletzt am ${new Date(t.lastUsedAt).toLocaleDateString('de-DE')}` : 'noch nicht benutzt'}</small></span><Button kind="quiet" icon={<Trash2 />} aria-label={`${t.label} sperren`} onClick={async () => { if ((await attempt(() => api.removeToken(t.id))) !== undefined) void refresh(); }} /></li>)}</ul>
       </section>
       {!DEMO && <section className="settings"><h2>Konto</h2><p>Angemeldet als {user.name}.</p><PasswordForm /><Button kind="quiet" icon={<LogOut />} onClick={async () => { await attempt(() => api.logout()); void load(); }}>Abmelden</Button></section>}
-      <p className="hint">Stilkompass {revision.slice(0, 7)}</p>
+      <p className="hint">Zwirn {revision.slice(0, 7)}</p>
     </Page>
   );
 }

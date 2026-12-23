@@ -16,7 +16,7 @@ export async function checkPassword(pw: string, stored: string): Promise<boolean
 
 export const sha256 = (s: string) => createHash('sha256').update(s).digest('hex');
 export const SESSION_DAYS = 90;
-export const COOKIE = 'sk_session';
+export const COOKIE = 'zwirn_session';
 
 export interface User { id: string; name: string; must_change: number; settings: string; ai_key: string | null }
 

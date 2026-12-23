@@ -28,7 +28,7 @@ const ai = createServer((req, res) => {
   });
 });
 await new Promise<void>((ok) => ai.listen(0, '127.0.0.1', ok));
-process.env.SK_AI_BASE = `http://127.0.0.1:${(ai.address() as AddressInfo).port}/v1beta`;
+process.env.ZWIRN_AI_BASE = `http://127.0.0.1:${(ai.address() as AddressInfo).port}/v1beta`;
 
 const { buildApp } = await import('../src/server/app.ts');
 const { createUser, bootstrap } = await import('../src/server/auth.ts');
@@ -56,12 +56,12 @@ const photo = await sharp({ create: { width: 400, height: 500, channels: 3, back
 
 after(async () => { await app.close(); ai.close(); });
 
-const H = { 'x-stilkompass': '1' };
+const H = { 'x-zwirn': '1' };
 type Client = { req: (method: string, url: string, payload?: unknown, headers?: Record<string, string>) => Promise<{ status: number; body: any; raw: Buffer; headers: any }>; upload: (url: string, files: Buffer[]) => Promise<{ status: number; body: any }> };
 async function client(name: string, password: string): Promise<Client> {
   const r = await app.inject({ method: 'POST', url: '/api/login', headers: H, payload: { name, password } });
   assert.equal(r.statusCode, 200, r.body);
-  const cookie = `sk_session=${r.cookies[0].value}`;
+  const cookie = `zwirn_session=${r.cookies[0].value}`;
   const wrap = (x: Awaited<ReturnType<typeof app.inject>>) => ({ status: x.statusCode, raw: x.rawPayload, headers: x.headers, body: x.headers['content-type']?.toString().includes('json') ? x.json() : undefined });
   return {
     req: async (method, url, payload, headers = H) => wrap(await app.inject({ method: method as 'GET', url, headers: { cookie, ...headers }, ...(payload !== undefined && { payload: payload as object }) })),
@@ -129,7 +129,7 @@ test('people never see or change each other’s things', async () => {
   assert.equal((await b.req('GET', `/img/${it.id}/${it.images.thumb}`)).status, 404);
   for (const [m, u, p] of [['PATCH', '', { status: 'active' }], ['DELETE', '', undefined], ['POST', '/rotate', { degrees: 90 }], ['POST', '/use', { use: 'original' }], ['POST', '/studio', {}]] as const) assert.ok([404].includes((await b.req(m, `/api/items/${it.id}${u}`, p)).status), m + u);
   assert.equal((await b.req('POST', '/api/outfits', { name: 'x', itemIds: (await settle(a)).map((i) => i.id) })).status, 422);
-  assert.equal((await a.req('GET', `/img/${it.id}/..%2F..%2Fstilkompass.db`)).status, 404);
+  assert.equal((await a.req('GET', `/img/${it.id}/..%2F..%2Fzwirn.db`)).status, 404);
 });
 
 test('edits are validated and changing the type resets its values', async () => {
@@ -237,13 +237,13 @@ test('the first start forces an own password', async () => {
   const pw = said.match(/Einmalpasswort "([^"]+)"/)![1];
   const app2 = await buildApp(d, new Store(d, vision as any, dir));
   const r = await app2.inject({ method: 'POST', url: '/api/login', headers: H, payload: { name: 'samuel', password: pw } });
-  const headers = { ...H, cookie: `sk_session=${r.cookies[0].value}` };
+  const headers = { ...H, cookie: `zwirn_session=${r.cookies[0].value}` };
   assert.equal((await app2.inject({ url: '/api/items', headers })).statusCode, 403);
   assert.equal((await app2.inject({ method: 'POST', url: '/api/password', headers, payload: { old: pw, next: 'kurz' } })).statusCode, 422);
   const ok = await app2.inject({ method: 'POST', url: '/api/password', headers, payload: { old: pw, next: 'mein eigenes passwort' } });
   assert.equal(ok.statusCode, 200);
   assert.equal((await app2.inject({ url: '/api/items', headers })).statusCode, 401, 'old sessions end');
-  assert.equal((await app2.inject({ url: '/api/items', headers: { ...H, cookie: `sk_session=${ok.cookies[0].value}` } })).statusCode, 200);
+  assert.equal((await app2.inject({ url: '/api/items', headers: { ...H, cookie: `zwirn_session=${ok.cookies[0].value}` } })).statusCode, 200);
   await app2.close();
 });
 

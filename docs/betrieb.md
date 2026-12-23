@@ -7,8 +7,8 @@ Nach der Installation läuft die App unter `http://<LXC>:4180` im Heimnetz. Für
 Caddy, in den Wildcard-Block vor die 404-Antwort:
 
 ```caddy
-@stilkompass host stilkompass.samuelgesang.de
-handle @stilkompass {
+@zwirn host zwirn.samuelgesang.de
+handle @zwirn {
 	header X-Robots-Tag "noindex, nofollow"
 	reverse_proxy 192.168.68.194:4180
 }
@@ -17,11 +17,11 @@ handle @stilkompass {
 Tunnel, auf **beiden** Connectoren vor dem Catch-all:
 
 ```yaml
-- hostname: stilkompass.samuelgesang.de
+- hostname: zwirn.samuelgesang.de
   service: https://192.168.68.199
   originRequest:
-    originServerName: stilkompass.samuelgesang.de
-    httpHostHeader: stilkompass.samuelgesang.de
+    originServerName: zwirn.samuelgesang.de
+    httpHostHeader: zwirn.samuelgesang.de
 ```
 
 Kein `Cache-Control: no-store` in Caddy setzen: Die Bilder haben eindeutige Namen und dürfen im Browser bleiben. Hinter HTTPS wird das Anmelde-Cookie automatisch als `Secure` gesetzt.
@@ -39,32 +39,32 @@ Die Datenbank bringt sich beim Start selbst auf den neuen Stand. Diese Schritte 
 
 ## Sicherung
 
-Alles liegt im Volume `stilkompass-data`: Datenbank und Bilder.
+Alles liegt im Volume `zwirn-data`: Datenbank und Bilder.
 
 ```sh
-systemctl stop stilkompass
-podman volume export stilkompass-data -o /pfad/stilkompass-$(date +%F).tar
-systemctl start stilkompass
+systemctl stop zwirn
+podman volume export zwirn-data -o /pfad/zwirn-$(date +%F).tar
+systemctl start zwirn
 ```
 
-Zurückspielen: Dienst stoppen, `podman volume import stilkompass-data datei.tar`, Dienst starten.
+Zurückspielen: Dienst stoppen, `podman volume import zwirn-data datei.tar`, Dienst starten.
 
 ## Einstellungen
 
 | Variable | Standard | Bedeutung |
 | --- | --- | --- |
-| `SK_USER` | `admin`, im Quadlet `samuel` | Name des ersten Kontos |
-| `SK_PASSWORD` / `SK_PASSWORD_FILE` | leer | Startpasswort. Ohne Angabe steht ein Einmalpasswort im Log |
-| `SK_THREADS` | 4 | Rechenkerne für die Modelle |
-| `SK_AI_KEY` / `SK_AI_KEY_FILE` | leer | KI-Schlüssel für alle Konten. Ein Schlüssel in der App geht vor |
-| `SK_AI_BASE` | OpenCode Console | Für Google direkt: `https://generativelanguage.googleapis.com/v1beta` |
-| `SK_AI_VISION_MODEL` | `gemini-3.8-flash` | Modell für Beschreibungen |
-| `SK_AI_IMAGE_MODEL` | `gemini-nano-banana-3` | Modell für Frontalansichten |
+| `ZWIRN_USER` | `admin`, im Quadlet `samuel` | Name des ersten Kontos |
+| `ZWIRN_PASSWORD` / `ZWIRN_PASSWORD_FILE` | leer | Startpasswort. Ohne Angabe steht ein Einmalpasswort im Log |
+| `ZWIRN_THREADS` | 4 | Rechenkerne für die Modelle |
+| `ZWIRN_AI_KEY` / `ZWIRN_AI_KEY_FILE` | leer | KI-Schlüssel für alle Konten. Ein Schlüssel in der App geht vor |
+| `ZWIRN_AI_BASE` | OpenCode Console | Für Google direkt: `https://generativelanguage.googleapis.com/v1beta` |
+| `ZWIRN_AI_VISION_MODEL` | `gemini-3.8-flash` | Modell für Beschreibungen |
+| `ZWIRN_AI_IMAGE_MODEL` | `gemini-nano-banana-3` | Modell für Frontalansichten |
 
 Weitere Konten lassen sich in der Oberfläche noch nicht anlegen. Die Datenbank trennt sie bereits, und dieser Befehl legt eines an:
 
 ```sh
-podman exec -it stilkompass node src/server/add-user.ts lisa
+podman exec -it zwirn node src/server/add-user.ts lisa
 ```
 
 ## KI-Schlüssel
@@ -83,14 +83,14 @@ Google bewahrt Anfragen laut OpenCode bis zu 55 Tage zur Missbrauchserkennung au
 ## MCP: Claude Code, Codex und andere
 
 ```sh
-claude mcp add --transport http stilkompass https://<deine-adresse>/mcp --header "Authorization: Bearer <Zugang>"
+claude mcp add --transport http zwirn https://<deine-adresse>/mcp --header "Authorization: Bearer <Zugang>"
 ```
 
 ```toml
-# ~/.codex/config.toml, Zugang in der Umgebungsvariable STILKOMPASS_TOKEN
-[mcp_servers.stilkompass]
+# ~/.codex/config.toml, Zugang in der Umgebungsvariable ZWIRN_TOKEN
+[mcp_servers.zwirn]
 url = "https://<deine-adresse>/mcp"
-bearer_token_env_var = "STILKOMPASS_TOKEN"
+bearer_token_env_var = "ZWIRN_TOKEN"
 ```
 
 Damit geht auch der Weg über eine andere Bild-KI: dort das Bild erzeugen, dann mit `bild_ersetzen` den Link zum Ergebnis übergeben. Das Originalfoto bleibt erhalten.
@@ -100,6 +100,6 @@ Damit geht auch der Weg über eine andere Bild-KI: dort das Bild erzeugen, dann 
 | Anzeichen | Ursache |
 | --- | --- |
 | „Fürs Freistellen fehlt Arbeitsspeicher“ | Dem LXC mehr RAM geben, 5 GB müssen frei sein |
-| Foto hängt lange bei „Wird freigestellt“ | `podman logs stilkompass`. Einige Sekunden pro Foto sind normal, sie laufen nacheinander |
+| Foto hängt lange bei „Wird freigestellt“ | `podman logs zwirn`. Einige Sekunden pro Foto sind normal, sie laufen nacheinander |
 | Shop-Link geht nicht | Viele Shops blocken automatische Abrufe. Bild kopieren und in der App einfügen |
-| Passwort vergessen | `podman exec -it stilkompass node src/server/add-user.ts samuel` setzt ein neues Einmalpasswort |
+| Passwort vergessen | `podman exec -it zwirn node src/server/add-user.ts samuel` setzt ein neues Einmalpasswort |

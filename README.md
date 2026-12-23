@@ -1,4 +1,4 @@
-# Stilkompass
+# Zwirn
 
 Digitaler Kleiderschrank für den eigenen Server. Fotos rein, Outfits raus.
 
@@ -16,7 +16,7 @@ Voraussetzungen: Podman ab 5.4 mit systemd, x86_64, 5 GB freier Arbeitsspeicher 
 Auf dem Podman-Host als root:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/gcode-de/stilkompass/main/infrastructure/podman/install.sh -o install.sh
+curl -fsSL https://raw.githubusercontent.com/gcode-de/zwirn/main/infrastructure/podman/install.sh -o install.sh
 sh install.sh
 ```
 
@@ -29,7 +29,7 @@ Node ab 24, pnpm 10.
 ```sh
 pnpm install --ignore-scripts
 pnpm models          # lädt die zwei Modelle, 570 MB, mit Prüfsumme
-SK_USER=ich SK_PASSWORD=ein-testpasswort pnpm dev
+ZWIRN_USER=ich ZWIRN_PASSWORD=ein-testpasswort pnpm dev
 pnpm dev:web         # zweites Terminal, http://localhost:5173
 pnpm check           # Typen, Tests, Build
 pnpm build:demo      # Demo ohne Server, Daten aus demo/

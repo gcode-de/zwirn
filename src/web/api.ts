@@ -44,7 +44,7 @@ async function call<T>(method: string, url: string, body?: unknown): Promise<T> 
   try {
     res = await fetch(url, {
       method, credentials: 'same-origin',
-      headers: { 'x-stilkompass': '1', ...(body !== undefined && !form && { 'content-type': 'application/json' }) },
+      headers: { 'x-zwirn': '1', ...(body !== undefined && !form && { 'content-type': 'application/json' }) },
       ...(body !== undefined && { body: form ? body : JSON.stringify(body) }),
     });
   } catch {

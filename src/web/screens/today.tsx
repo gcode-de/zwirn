@@ -59,7 +59,7 @@ export function Today() {
       <Page title={title}>
         <Empty title={inbox ? `${inbox} ${inbox === 1 ? 'Teil wartet' : 'Teile warten'} auf dich` : 'Dein Schrank ist noch leer'}
           action={<a className="btn btn-primary" href={inbox ? '#/pruefen' : '#/aufnehmen'}>{inbox ? 'Jetzt prüfen' : 'Erste Teile aufnehmen'}</a>}>
-          {inbox ? 'Bestätige kurz, was erkannt wurde. Danach schlägt dir der Stilkompass Outfits vor.' : 'Fotografier ein paar Oberteile, zwei Hosen und ein Paar Schuhe. Mehr braucht es nicht für die ersten Vorschläge.'}
+          {inbox ? 'Bestätige kurz, was erkannt wurde. Danach schlägt dir Zwirn Outfits vor.' : 'Fotografier ein paar Oberteile, zwei Hosen und ein Paar Schuhe. Mehr braucht es nicht für die ersten Vorschläge.'}
         </Empty>
       </Page>
     );

@@ -1,4 +1,4 @@
-// podman exec -it stilkompass node src/server/add-user.ts <name>
+// podman exec -it zwirn node src/server/add-user.ts <name>
 // Creates an account, or gives an existing one a new one-time password.
 import { randomBytes } from 'node:crypto';
 import { createUser, hashPassword } from './auth.ts';

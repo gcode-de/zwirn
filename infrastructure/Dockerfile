@@ -17,12 +17,12 @@ RUN pnpm install --frozen-lockfile --prod --ignore-scripts \
 FROM docker.io/library/node:24-bookworm-slim AS models
 WORKDIR /app
 COPY scripts/fetch-models.ts ./scripts/
-RUN SK_MODELS=/models node scripts/fetch-models.ts
+RUN ZWIRN_MODELS=/models node scripts/fetch-models.ts
 
 FROM docker.io/library/node:24-bookworm-slim
 WORKDIR /app
-ARG SK_REVISION=dev
-ENV ORT_DISABLE_TELEMETRY=1 NODE_ENV=production SK_HOST=0.0.0.0 SK_PORT=4180 SK_DATA=/data SK_MODELS=/models SK_WEB=/app/dist SK_REVISION=$SK_REVISION
+ARG ZWIRN_REVISION=dev
+ENV ORT_DISABLE_TELEMETRY=1 NODE_ENV=production ZWIRN_HOST=0.0.0.0 ZWIRN_PORT=4180 ZWIRN_DATA=/data ZWIRN_MODELS=/models ZWIRN_WEB=/app/dist ZWIRN_REVISION=$ZWIRN_REVISION
 # Named volumes inherit the owner of the mount point
 RUN mkdir /data && chown node:node /data
 COPY --from=models /models /models

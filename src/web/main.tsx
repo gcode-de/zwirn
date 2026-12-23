@@ -40,7 +40,7 @@ function Shell() {
     <div className="shell">
       <a className="skip" href="#inhalt" onClick={(e) => { e.preventDefault(); const m = document.getElementById('inhalt'); m?.setAttribute('tabindex', '-1'); m?.focus(); }}>Zum Inhalt</a>
       <aside>
-        <a className="brand" href="#/heute"><img src="./icon.svg" alt="" width="28" height="28" />Stilkompass</a>
+        <a className="brand" href="#/heute"><img src="./icon.svg" alt="" width="28" height="28" />Zwirn</a>
         <a className="btn btn-primary" href="#/aufnehmen"><Plus />Teile aufnehmen</a>
         <nav aria-label="Hauptmenü">{NAV.map((n) => <a key={n.to} href={`#/${n.to}`} aria-current={current(n)}><n.icon />{n.label}</a>)}</nav>
         {inbox > 0 && <a className="notice" href="#/pruefen">{inbox} {inbox === 1 ? 'Teil wartet' : 'Teile warten'} auf Prüfung</a>}
@@ -67,7 +67,7 @@ function Login() {
   return (
     <main className="gate">
       <img src="./icon.svg" alt="" width="56" height="56" />
-      <h1>Stilkompass</h1>
+      <h1>Zwirn</h1>
       <form onSubmit={async (e) => { e.preventDefault(); setBusy(true); setError(''); try { await api.login(name, password); await load(); } catch (x) { setError((x as Error).message); } setBusy(false); }}>
         <Field label="Benutzer">{(id) => <input id={id} autoComplete="username" autoCapitalize="none" required value={name} onChange={(e) => setName(e.target.value)} />}</Field>
         <Field label="Passwort">{(id) => <input id={id} type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />}</Field>

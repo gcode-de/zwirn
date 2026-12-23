@@ -50,7 +50,7 @@ export async function buildApp(db: Db, store: Store, opts: { webDir?: string; lo
   app.decorateRequest('viaToken', false);
   const deny = (reply: FastifyReply) => reply.code(401).send({ error: 'Bitte melde dich an.' });
   // A custom header cannot be sent from other sites without a preflight, which this server never grants
-  const sameSite = (req: FastifyRequest) => req.method === 'GET' || req.headers['x-stilkompass'] === '1';
+  const sameSite = (req: FastifyRequest) => req.method === 'GET' || req.headers['x-zwirn'] === '1';
 
   const setCookie = (req: FastifyRequest, reply: FastifyReply, token: string) =>
     reply.setCookie(COOKIE, token, { path: '/', httpOnly: true, sameSite: 'lax', secure: req.protocol === 'https', maxAge: SESSION_DAYS * 86400 });
@@ -134,7 +134,7 @@ export async function buildApp(db: Db, store: Store, opts: { webDir?: string; lo
       return { ok: true };
     });
     api.post<{ Body: { label?: unknown } }>('/api/tokens', async (req) => {
-      const token = `sk_${randomBytes(24).toString('base64url')}`;
+      const token = `zwirn_${randomBytes(24).toString('base64url')}`;
       db.run('INSERT INTO api_tokens (id, user_id, label, token_hash, created_at) VALUES (?, ?, ?, ?, ?)', randomUUID(), req.user.id, String(req.body?.label ?? '').trim().slice(0, 60) || 'Zugang', sha256(token), now());
       return { token };
     });
