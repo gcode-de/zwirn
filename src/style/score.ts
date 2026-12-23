@@ -20,8 +20,8 @@ export const OCCASIONS: Record<OccasionId, Occasion> = {
   arbeit: { label: 'Arbeit', min: 2.4, max: 3.9, avoid: ['tanktop', 'jogginghose', 'sportshorts', 'badehose', 'shorts', 'jeansshorts', 'sandalen', 'laufschuhe', 'wanderschuhe', 'cap'] },
   ausgehen: { label: 'Ausgehen', min: 2.4, max: 3.8, avoid: ['tanktop', 'jogginghose', 'sportshorts', 'badehose', 'laufschuhe', 'wanderschuhe', 'sandalen'] },
   feier: { label: 'Feier', min: 3.3, max: 5, avoid: ['tanktop', 'hoodie', 'sweatshirt', 'jogginghose', 'sportshorts', 'badehose', 'shorts', 'jeansshorts', 'laufschuhe', 'wanderschuhe', 'sandalen', 'cap', 'regenjacke'] },
-  sport: { label: 'Sport', min: 1, max: 1.8, types: ['laufschuhe', 'sportshorts', 'jogginghose', 'tshirt', 'tanktop', 'longsleeve', 'hoodie', 'sweatshirt', 'regenjacke', 'cap', 'sneaker'] },
-  strand: { label: 'Strand', min: 1, max: 2.6, types: ['badehose', 'sportshorts', 'shorts', 'jeansshorts', 'tshirt', 'tanktop', 'kurzarmhemd', 'polo', 'hoodie', 'sweatshirt', 'sandalen', 'sneaker', 'loafer', 'sonnenbrille', 'cap', 'overshirt'] },
+  sport: { label: 'Sport', min: 1, max: 1.8, types: ['laufschuhe', 'sportshorts', 'jogginghose', 'tshirt', 'tanktop', 'longsleeve', 'hoodie', 'sweatshirt', 'regenjacke', 'cap', 'tasche', 'sneaker'] },
+  strand: { label: 'Strand', min: 1, max: 2.6, types: ['badehose', 'sportshorts', 'shorts', 'jeansshorts', 'tshirt', 'tanktop', 'kurzarmhemd', 'polo', 'hoodie', 'sweatshirt', 'sandalen', 'sneaker', 'loafer', 'sonnenbrille', 'cap', 'hut', 'tasche', 'overshirt'] },
   wandern: { label: 'Wandern', min: 1, max: 2.2, types: ['wanderschuhe', 'boots', 'laufschuhe', 'sneaker', 'tshirt', 'longsleeve', 'tanktop', 'hoodie', 'sweatshirt', 'pullover', 'regenjacke', 'winterjacke', 'uebergangsjacke', 'steppweste', 'shorts', 'sportshorts', 'jogginghose', 'chino', 'cap', 'muetze', 'sonnenbrille'] },
   zuhause: { label: 'Zuhause', min: 1, max: 2.4 },
 };

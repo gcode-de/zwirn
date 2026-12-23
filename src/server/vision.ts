@@ -65,8 +65,9 @@ export class Vision {
   async cutout(input: Buffer): Promise<{ png: Buffer; ok: boolean }> {
     // Failing here with a reason beats the kernel killing this or a neighbouring container
     // The container limit and what the host really has left
-    const free = Math.min(process.availableMemory(), freemem()) / 2 ** 30;
-    if (free < NEED_GB - (this.cut ? 0.8 : 0)) throw new MemoryError(`Fürs Freistellen fehlt Arbeitsspeicher: ${free.toFixed(1)} von ${NEED_GB} GB sind frei. Gib dem Container mehr Speicher und lade das Foto noch einmal hoch.`);
+    // The measured peak includes the models, so what this process already holds counts as available
+    const free = (Math.min(process.availableMemory(), freemem()) + process.memoryUsage.rss()) / 2 ** 30;
+    if (free < NEED_GB) throw new MemoryError(`Fürs Freistellen fehlt Arbeitsspeicher: ${free.toFixed(1)} von ${NEED_GB} GB sind frei. Gib dem Container mehr Speicher und lade das Foto noch einmal hoch.`);
     const img = await toRgb(input, 1600);
     let box = { left: 0, top: 0, width: img.width, height: img.height };
     let mask = await this.segment(img);
@@ -133,7 +134,10 @@ function plausible(t: TypeId): string[] {
   const slot = TYPES[t].slot;
   if (slot === 'shoes') return t === 'laufschuhe' ? ['Synthetik'] : ['Leder', 'Wildleder', 'Canvas', 'Synthetik'];
   if (t === 'guertel') return ['Leder', 'Canvas'];
-  if (['regenjacke', 'winterjacke', 'steppweste', 'bomberjacke', 'badehose', 'sportshorts'].includes(t)) return ['Synthetik'];
+  if (t === 'handschuhe') return ['Leder', 'Wildleder', 'Strick', 'Fleece'];
+  if (t === 'tasche') return ['Leder', 'Canvas', 'Synthetik'];
+  if (t === 'steppweste') return ['Synthetik', 'Fleece'];
+  if (['regenjacke', 'winterjacke', 'bomberjacke', 'badehose', 'sportshorts'].includes(t)) return ['Synthetik'];
   if (['pullover', 'cardigan', 'muetze', 'schal'].includes(t)) return ['Strick', 'Wolle'];
   if (slot === 'top') return ['Baumwolle', 'Leinen', 'Synthetik'];
   return ['Baumwolle', 'Leinen', 'Wolle', 'Cord', 'Synthetik', 'Fleece'];

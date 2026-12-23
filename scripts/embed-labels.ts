@@ -45,9 +45,12 @@ const TYPE_PROMPTS: Record<TypeId, string[]> = {
   sandalen: ['sandals', 'flip flops', 'slides'],
   sonnenbrille: ['a pair of sunglasses'],
   cap: ['a baseball cap'],
+  hut: ['a straw fedora hat', 'a panama hat with brim'],
   muetze: ['a knitted beanie hat'],
   schal: ['a scarf'],
   guertel: ['a leather belt'],
+  handschuhe: ['a pair of leather gloves', 'a pair of knitted gloves'],
+  tasche: ['a leather briefcase bag', 'a small crossbody bag', 'a backpack'],
 };
 const PATTERN_PROMPTS: Record<Pattern, string[]> = {
   uni: ['a plain solid color garment', 'a garment in one color without pattern'],

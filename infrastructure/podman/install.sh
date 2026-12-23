@@ -12,7 +12,7 @@ if ! systemctl is-active -q zwirn && ss -ltn | grep -q ':4180 '; then echo "Port
 
 free=$(awk '/MemAvailable/ {print int($2/1048576)}' /proc/meminfo)
 # In einem LXC sieht der Container den Speicher des ganzen Hosts. Deshalb wird das Limit hier gesetzt.
-limit=5g
+limit=5500m
 if [ "$free" -lt 5 ]; then
   limit=1536m
   echo "Hinweis: Nur ${free} GB Arbeitsspeicher frei. Freistellen bleibt aus, bis 5 GB frei sind und dieses Skript noch einmal läuft."
@@ -21,7 +21,7 @@ fi
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 for f in zwirn.container zwirn-data.volume; do
   curl -fsSL -o "$tmp/$f" "$src/$f"
-  sed -i "s/REPLACE_USER/$user/; s/--memory=5g/--memory=$limit/" "$tmp/$f"
+  sed -i "s/REPLACE_USER/$user/; s/--memory=5500m/--memory=$limit/" "$tmp/$f"
 done
 mkdir -p "$dst"
 for f in zwirn.container zwirn-data.volume; do

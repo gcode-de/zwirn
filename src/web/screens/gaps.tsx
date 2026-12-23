@@ -17,7 +17,7 @@ export function Gaps() {
   if (wardrobe.length < 3) return <Page title="Was fehlt"><Empty title="Erst den Schrank füllen" action={<a className="btn btn-primary" href="#/aufnehmen">Teile aufnehmen</a>}>Sobald ein paar Teile drin sind, siehst du hier, welche Anschaffung am meisten bringt.</Empty></Page>;
   if (!result) return <Page title="Was fehlt"><p className="hint" role="status">Dein Schrank wird durchgerechnet.</p></Page>;
   const thin = result.coverage.filter((c) => c.count < ENOUGH);
-  const lonely = wardrobe.filter((p) => !['badehose', 'sportshorts', 'laufschuhe', 'wanderschuhe', 'sonnenbrille', 'cap', 'muetze', 'schal', 'guertel', 'tanktop'].includes(p.type) && (result.use.get(p.id) ?? 0) < 5);
+  const lonely = wardrobe.filter((p) => !['badehose', 'sportshorts', 'laufschuhe', 'wanderschuhe', 'sonnenbrille', 'cap', 'hut', 'muetze', 'schal', 'guertel', 'handschuhe', 'tasche', 'tanktop'].includes(p.type) && (result.use.get(p.id) ?? 0) < 5);
   return (
     <Page wide title="Was fehlt">
       <p className="lead">{thin.length

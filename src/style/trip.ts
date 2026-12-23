@@ -155,7 +155,7 @@ export function planTrip(wardrobe: Piece[], trip: Trip): Packing {
     const b = usable.find((p) => p.type === 'badehose');
     if (b) bag.set(b.id, b);
   }
-  if (trip.tMin < 4) for (const type of ['muetze', 'schal'] as const) {
+  if (trip.tMin < 4) for (const type of ['muetze', 'schal', 'handschuhe'] as const) {
     const p = usable.find((x) => x.type === type);
     if (p) bag.set(p.id, p);
   }

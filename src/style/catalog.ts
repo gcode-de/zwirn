@@ -66,9 +66,12 @@ export const TYPES = {
   sandalen: t('Sandalen', 'Sandalen', 'shoes', 1.4, 0.4, ['casual'], 29, 2, 99),
   sonnenbrille: t('Sonnenbrille', 'Sonnenbrillen', 'glasses', 2.5, 0, ['casual', 'smart', 'business'], 15, 0.3, 99),
   cap: t('Cap', 'Caps', 'extra', 1.5, 0.3, ['casual', 'sport'], 18, 0.5, 99),
+  hut: t('Hut', 'Hüte', 'extra', 2.6, 0, ['casual', 'smart'], 16, 1.5, 99),
   muetze: t('Mütze', 'Mützen', 'extra', 2, 1, ['casual', 'smart'], 22, 0.5, 99),
   schal: t('Schal', 'Schals', 'extra', 3, 1.2, ['casual', 'smart', 'business'], 40, 0.8, 99),
   guertel: t('Gürtel', 'Gürtel', 'extra', 3, 0, ['casual', 'smart', 'business'], 20, 0.4, 99),
+  handschuhe: t('Handschuhe', 'Handschuhe', 'extra', 2.8, 0.6, ['casual', 'smart', 'business'], 25, 0.4, 99),
+  tasche: t('Tasche', 'Taschen', 'extra', 2.6, 0, ['casual', 'smart', 'business'], 28, 1.5, 99),
 } satisfies Record<string, TypeInfo>;
 
 export type TypeId = keyof typeof TYPES;

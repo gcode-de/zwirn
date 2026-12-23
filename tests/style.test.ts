@@ -4,7 +4,8 @@ import { colorName, SWATCHES } from '../src/style/color.ts';
 import { coverage, findGaps } from '../src/style/gaps.ts';
 import { diverse, generate, GOOD, learnTaste, rankPartners } from '../src/style/outfits.ts';
 import { scoreOutfit, warmthNeed, type Context } from '../src/style/score.ts';
-import { info } from '../src/style/catalog.ts';
+import { readFileSync } from 'node:fs';
+import { info, TYPE_IDS } from '../src/style/catalog.ts';
 import { planTrip, type Trip } from '../src/style/trip.ts';
 import { byId, wardrobe } from './wardrobe.ts';
 
@@ -130,4 +131,9 @@ test('a wardrobe that cannot cope says so instead of failing', () => {
   assert.ok(p.warnings.length >= 2);
   assert.ok(p.events.every((e) => !e.outfit));
   assert.deepEqual(planTrip([], trip).pieces, []);
+});
+
+test('the local model knows every type', () => {
+  const labels = JSON.parse(readFileSync('src/server/labels.json', 'utf8')) as { type: [string, string][] };
+  assert.deepEqual([...new Set(labels.type.map(([id]) => id))].sort(), [...TYPE_IDS].sort());
 });

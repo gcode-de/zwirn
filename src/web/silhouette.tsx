@@ -16,12 +16,14 @@ const SHAPES = {
   sandal: 'M8 70 L92 70 L92 78 L8 78 Z M26 70 C30 44 58 44 66 70 M20 70 C14 56 16 46 24 44',
   glasses: 'M6 40 L42 40 C44 62 34 68 24 68 C12 68 6 58 6 40 Z M58 40 L94 40 C94 58 88 68 76 68 C66 68 56 62 58 40 Z M42 44 L58 44',
   cap: 'M16 62 C16 34 34 22 52 22 C72 22 82 40 82 60 L98 68 C84 74 40 72 16 62 Z',
+  hat: 'M4 66 C20 56 24 58 28 56 C28 30 38 22 50 28 C62 22 72 30 72 56 C76 58 80 56 96 66 C80 80 20 80 4 66 Z M28 56 C40 64 60 64 72 56',
+  bag: 'M10 36 L90 36 L94 88 L6 88 Z M34 36 C34 12 66 12 66 36 M10 50 L90 50',
   strip: 'M6 42 L94 42 L94 58 L6 58 Z M6 42 L22 42 L22 58 L6 58 Z',
 };
 const FOR: Partial<Record<TypeId, keyof typeof SHAPES>> = {
   tshirt: 'tee', polo: 'tee', tanktop: 'vest', kurzarmhemd: 'tee', hemd: 'shirt', steppweste: 'vest', mantel: 'coat',
   shorts: 'shorts', jeansshorts: 'shorts', sportshorts: 'shorts', badehose: 'shorts', boots: 'boot', wanderschuhe: 'boot', sandalen: 'sandal',
-  cap: 'cap', muetze: 'cap', schal: 'strip', guertel: 'strip',
+  cap: 'cap', muetze: 'cap', schal: 'strip', guertel: 'strip', hut: 'hat', tasche: 'bag', handschuhe: 'strip',
 };
 const BY_SLOT = { top: 'long', mid: 'long', jacket: 'jacket', bottom: 'trousers', shoes: 'shoe', glasses: 'glasses', extra: 'cap' } as const;
 
