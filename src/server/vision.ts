@@ -136,6 +136,7 @@ function plausible(t: TypeId): string[] {
   if (t === 'guertel') return ['Leder', 'Canvas'];
   if (t === 'handschuhe') return ['Leder', 'Wildleder', 'Strick', 'Fleece'];
   if (t === 'tasche') return ['Leder', 'Canvas', 'Synthetik'];
+  if (t === 'fleecejacke') return ['Fleece'];
   if (t === 'steppweste') return ['Synthetik', 'Fleece'];
   if (['regenjacke', 'winterjacke', 'bomberjacke', 'badehose', 'sportshorts'].includes(t)) return ['Synthetik'];
   if (['pullover', 'cardigan', 'muetze', 'schal'].includes(t)) return ['Strick', 'Wolle'];

@@ -7,7 +7,7 @@ import type { Weather } from '../api.ts';
 import { useTrip } from '../compute.ts';
 import { Mat, Picture } from '../mat.tsx';
 import { PlaceField } from '../place.tsx';
-import { activeItems, api, attempt, getData, go, goBack, isoDate, itemMap, pieces, taste, toast, update, useData } from '../state.ts';
+import { api, attempt, getData, go, goBack, isoDate, itemMap, me, meKey, pieces, toast, update, useData, wardrobeKey } from '../state.ts';
 import { Button, Chips, Dialog, Empty, Field, Page, Stepper, Toggle } from '../ui.tsx';
 
 const TRIP_ACTIVITIES: OccasionId[] = ['alltag', 'strand', 'wandern', 'ausgehen', 'arbeit', 'feier', 'sport'];
@@ -100,12 +100,12 @@ export function TripPage({ id }: { id: string }) {
 }
 
 function PackingList({ trip, onEdit }: { trip: SavedTrip; onEdit: () => void }) {
-  const { items, settings, ratings } = useData();
+  const data = useData(), { items } = data;
   const [ask, setAsk] = useState(false);
   const { id, data: d } = trip;
   const map = itemMap(items), wardrobe = pieces(items);
   const { packed, name: _name, ...plan } = d;
-  const { result, busy } = useTrip(wardrobe, { ...plan, styles: settings.styles, taste: taste(ratings) }, JSON.stringify([plan, activeItems(items).map((i) => [i.id, i.attrs.type, i.attrs.colors[0]?.hex, i.attrs.formality, i.attrs.warmth, i.attrs.rain]), settings.styles, ratings.length]));
+  const { result, busy } = useTrip(wardrobe, { ...plan, base: me(data) }, JSON.stringify(plan) + wardrobeKey(items) + meKey(data));
   const save = (p: Partial<TripData>) => void store(id, { ...d, ...p });
   const tick = (key: string) => save({ packed: packed.includes(key) ? packed.filter((x) => x !== key) : [...packed, key] });
   const pinned = d.pinned ?? [], excluded = d.excluded ?? [];

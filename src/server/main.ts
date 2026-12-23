@@ -11,6 +11,7 @@ const store = new Store(db, new VisionThread(config.modelDir, config.threads), c
 const app = await buildApp(db, store, { webDir: config.webDir, logger: true });
 await app.listen({ host: config.host, port: config.port });
 console.log(`Zwirn ${config.revision} auf http://${config.host}:${config.port}`);
+void store.measure();
 // Photos that were waiting when the server stopped
 void store.work();
 

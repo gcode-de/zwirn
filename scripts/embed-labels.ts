@@ -21,6 +21,7 @@ const TYPE_PROMPTS: Record<TypeId, string[]> = {
   overshirt: ['a heavy cotton overshirt jacket with chest pockets', 'a corduroy shirt jacket'],
   jeansjacke: ['a denim jacket', 'a blue jean trucker jacket'],
   sakko: ['a mens blazer', 'a suit jacket with lapels', 'a sport coat'],
+  fleecejacke: ['a fleece jacket with zipper', 'a zip-up polar fleece'],
   lederjacke: ['a leather biker jacket', 'a leather jacket'],
   bomberjacke: ['a bomber jacket with ribbed cuffs'],
   uebergangsjacke: ['a light zip jacket', 'a harrington jacket'],

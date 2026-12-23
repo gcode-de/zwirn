@@ -1,6 +1,6 @@
 // A small MCP endpoint (Streamable HTTP, stateless), so that Claude, Codex or OpenCode can read
 // and extend the wardrobe, for example with pictures prepared elsewhere.
-import { patchAttrs, toPiece, type Item, type Settings } from '../shared.ts';
+import { patchAttrs, personal, toPiece, type Item, type Settings } from '../shared.ts';
 import { MATERIALS, TYPE_IDS, TYPES } from '../style/catalog.ts';
 import { colorName } from '../style/color.ts';
 import { findGaps } from '../style/gaps.ts';
@@ -44,7 +44,7 @@ async function picture(a: Record<string, unknown>) {
 async function run(name: string, a: Record<string, unknown>, d: McpDeps): Promise<unknown> {
   const items = () => d.store.list(d.userId);
   const wardrobe = () => items().filter((i) => i.status === 'active').map(toPiece);
-  const base = { styles: d.settings.styles, taste: learnTaste(d.ratings) };
+  const base = personal(d.settings, learnTaste(d.ratings));
   const need = (id: unknown) => { const i = typeof id === 'string' && d.store.get(d.userId, id); if (!i) throw new ToolError('Kein Teil mit dieser ID.'); return i; };
   switch (name) {
     case 'kleidung_auflisten': return items().filter((i) => i.status !== 'archived' && (!a.typ || i.attrs.type === a.typ)).map(line);

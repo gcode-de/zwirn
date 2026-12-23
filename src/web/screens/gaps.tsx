@@ -1,23 +1,22 @@
-import { toPiece } from '../../shared.ts';
 import { GOOD } from '../../style/outfits.ts';
 import { ENOUGH } from '../../style/gaps.ts';
 import { useGaps } from '../compute.ts';
 import { Picture, Placeholder } from '../mat.tsx';
-import { activeItems, itemMap, pieces, taste, useData } from '../state.ts';
+import { itemMap, me, meKey, pieces, useData, wardrobeKey } from '../state.ts';
 import { Empty, Page } from '../ui.tsx';
 import { Tile } from './closet.tsx';
 
 const count = (n: number) => (n > 200 ? 'über 200' : String(n));
 
 export function Gaps() {
-  const { items, settings, ratings } = useData();
+  const data = useData();
+  const { items } = data;
   const wardrobe = pieces(items), map = itemMap(items);
-  const base = { styles: settings.styles, taste: taste(ratings) };
-  const { result, busy } = useGaps(wardrobe, base, JSON.stringify([activeItems(items).map((i) => [i.id, toPiece(i).type, i.attrs.colors[0]?.hex, i.attrs.formality, i.attrs.warmth, i.attrs.pattern]), settings.styles, ratings.length]));
+  const { result, busy } = useGaps(wardrobe, me(data), wardrobeKey(items) + meKey(data));
   if (wardrobe.length < 3) return <Page title="Was fehlt"><Empty title="Erst den Schrank füllen" action={<a className="btn btn-primary" href="#/aufnehmen">Teile aufnehmen</a>}>Sobald ein paar Teile drin sind, siehst du hier, welche Anschaffung am meisten bringt.</Empty></Page>;
   if (!result) return <Page title="Was fehlt"><p className="hint" role="status">Dein Schrank wird durchgerechnet.</p></Page>;
   const thin = result.coverage.filter((c) => c.count < ENOUGH);
-  const lonely = wardrobe.filter((p) => !['badehose', 'sportshorts', 'laufschuhe', 'wanderschuhe', 'sonnenbrille', 'cap', 'hut', 'muetze', 'schal', 'guertel', 'handschuhe', 'tasche', 'tanktop'].includes(p.type) && (result.use.get(p.id) ?? 0) < 5);
+  const lonely = wardrobe.filter((p) => !['badehose', 'sportshorts', 'laufschuhe', 'wanderschuhe', 'sonnenbrille', 'cap', 'hut', 'muetze', 'schal', 'guertel', 'handschuhe', 'tasche', 'tanktop'].includes(p.type) && !['nie', 'selten'].includes(data.settings.prefs[p.type] ?? '') && (result.use.get(p.id) ?? 0) < 5);
   return (
     <Page wide title="Was fehlt">
       <p className="lead">{thin.length

@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { CloudRain, SlidersHorizontal, Thermometer } from 'lucide-react';
 import { OCCASIONS, type Context, type OccasionId } from '../style/score.ts';
 import type { Weather } from './api.ts';
-import { api, isoDate, remember, taste, useData } from './state.ts';
+import { api, isoDate, me, meKey, remember, useData } from './state.ts';
 import { Button, Chips, Stepper, Toggle } from './ui.tsx';
 
 /** Mean low and high in Central Europe per month, only until a place or own values are set. */
@@ -13,7 +13,8 @@ interface Manual { date: string; tMin: number; tMax: number; rain: boolean }
 export interface Conditions { occasion: OccasionId; tMin: number; tMax: number; rain: boolean; source: 'vorhersage' | 'eigene' | 'jahreszeit' }
 
 export function useConditions() {
-  const { settings, ratings } = useData();
+  const data = useData();
+  const { settings } = data;
   const today = isoDate();
   const [occasion, setOccasionState] = useState<OccasionId>(() => remember.get<OccasionId>('occasion') ?? 'alltag');
   const [manual, setManualState] = useState<Manual | undefined>(() => { const m = remember.get<Manual>('weather'); return m?.date === today ? m : undefined; });
@@ -28,8 +29,8 @@ export function useConditions() {
   const [lo, hi] = SEASON[new Date().getMonth()];
   const cond: Conditions = manual ? { occasion, tMin: manual.tMin, tMax: manual.tMax, rain: manual.rain, source: 'eigene' }
     : live ? { occasion, tMin: live.tMin, tMax: live.tMax, rain: live.rain, source: 'vorhersage' } : { occasion, tMin: lo, tMax: hi, rain: false, source: 'jahreszeit' };
-  const ctx: Context = useMemo(() => ({ occasion: cond.occasion, tMin: cond.tMin, tMax: cond.tMax, rain: cond.rain, styles: settings.styles, taste: taste(ratings) }),
-    [cond.occasion, cond.tMin, cond.tMax, cond.rain, settings.styles, ratings]);
+  const ctx: Context = useMemo(() => ({ occasion: cond.occasion, tMin: cond.tMin, tMax: cond.tMax, rain: cond.rain, ...me(data) }),
+    [cond.occasion, cond.tMin, cond.tMax, cond.rain, meKey(data)]);
   return {
     cond, ctx, place,
     setOccasion: (o: OccasionId) => { remember.set('occasion', o); setOccasionState(o); },

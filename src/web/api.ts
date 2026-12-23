@@ -21,6 +21,9 @@ export interface Api {
   rotate(id: string, degrees: number): Promise<Item>;
   useImage(id: string, use: ImageUse): Promise<Item>;
   studio(id: string): Promise<Item>;
+  studioMany(ids: string[]): Promise<Item[]>;
+  studioStop(): Promise<Item[]>;
+  imageLink(id: string, url: string): Promise<Item>;
   replaceImage(id: string, file: Blob): Promise<Item>;
   saveOutfit(name: string, itemIds: string[]): Promise<SavedOutfit>;
   renameOutfit(id: string, name: string): Promise<unknown>;
@@ -73,6 +76,9 @@ export const httpApi: Api = {
   rotate: (id, degrees) => call('POST', `/api/items/${e(id)}/rotate`, { degrees }),
   useImage: (id, use) => call('POST', `/api/items/${e(id)}/use`, { use }),
   studio: (id) => call('POST', `/api/items/${e(id)}/studio`),
+  studioMany: (ids) => call('POST', '/api/studio', { ids }),
+  studioStop: () => call('DELETE', '/api/studio'),
+  imageLink: (id, url) => call('POST', `/api/items/${e(id)}/image-link`, { url }),
   replaceImage: (id, file) => { const f = new FormData(); f.append('file', file, 'bild'); return call('POST', `/api/items/${e(id)}/image`, f); },
   saveOutfit: (name, itemIds) => call('POST', '/api/outfits', { name, itemIds }),
   renameOutfit: (id, name) => call('PATCH', `/api/outfits/${e(id)}`, { name }),

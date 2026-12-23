@@ -1,12 +1,13 @@
-import { useMemo, useRef, useState } from 'react';
-import { Bookmark, Check, ChevronLeft, ChevronRight, Settings, Shuffle, ThumbsDown, ThumbsUp } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Bookmark, Check, ChevronLeft, ChevronRight, Settings, Shuffle, ThumbsDown, ThumbsUp, X } from 'lucide-react';
 import type { Item } from '../../shared.ts';
-import { TYPES } from '../../style/catalog.ts';
-import { addAccessories, diverse, freshen, generate, outfitKey, type Outfit } from '../../style/outfits.ts';
+import { FEEL } from '../../shared.ts';
+import { needsIron, TYPES, type TypeId } from '../../style/catalog.ts';
+import { addAccessories, coatFor, diverse, freshen, generate, outfitKey, type Outfit } from '../../style/outfits.ts';
 import { ConditionsBar, useConditions } from '../conditions.tsx';
 import { Mat } from '../mat.tsx';
-import { api, attempt, getData, go, isoDate, itemMap, pieces, toast, update, useData, wearStats } from '../state.ts';
-import { Button, Empty, Page, Reasons, Score } from '../ui.tsx';
+import { api, attempt, getData, go, isoDate, itemMap, pieces, saveSettings, toast, update, useData, wearStats } from '../state.ts';
+import { Button, Chips, Empty, Page, Reasons, Score } from '../ui.tsx';
 
 export async function wearToday(ids: string[]) {
   const date = isoDate(), before = getData().wears;
@@ -31,6 +32,25 @@ export async function saveOutfit(items: Item[]) {
   toast('Gespeichert unter „Outfits“');
 }
 
+/** Turns a dislike into a preference, right where it comes up. */
+function Why({ items, onDone }: { items: Item[]; onDone: () => void }) {
+  const s = getData().settings;
+  const types = [...new Set(items.filter((i) => ['jacket', 'mid', 'top', 'bottom', 'shoes'].includes(TYPES[i.attrs.type].slot)).map((i) => i.attrs.type))].filter((t) => !s.prefs[t]);
+  const options: { id: string; label: string; patch: Parameters<typeof saveSettings>[0] }[] = [
+    ...(s.feel < 7 ? [{ id: 'warm', label: 'Zu warm', patch: { feel: Math.min(FEEL.max, s.feel < 0 ? 0 : s.feel < 4 ? 4 : 7) } }] : []),
+    ...(s.feel > -4 ? [{ id: 'kalt', label: 'Zu kalt', patch: { feel: Math.max(FEEL.min, s.feel > 4 ? 4 : s.feel > 0 ? 0 : -4) } }] : []),
+    ...(!s.noIron && items.some((i) => needsIron({ id: i.id, ...i.attrs })) ? [{ id: 'iron', label: 'Will nicht bügeln', patch: { noIron: true } }] : []),
+    ...types.map((t: TypeId) => ({ id: t, label: `${TYPES[t].plural} seltener`, patch: { prefs: { ...s.prefs, [t]: 'selten' as const } } })),
+  ];
+  const before = { feel: s.feel, noIron: s.noIron, prefs: s.prefs };
+  return (
+    <section className="why" aria-label="Was hat gestört?">
+      <header><h2>Was hat gestört?</h2><Button kind="quiet" icon={<X />} aria-label="Nichts davon" onClick={onDone} /></header>
+      <Chips multi label="Was hat gestört?" value={undefined} options={options} onChange={(id) => { void saveSettings(options.find((o) => o.id === id)!.patch); onDone(); toast('Gemerkt, die Vorschläge sind angepasst', () => void saveSettings(before)); }} />
+    </section>
+  );
+}
+
 export function Today() {
   const data = useData();
   const c = useConditions();
@@ -40,7 +60,7 @@ export function Today() {
 
   // Ratings change the order next time, not under the user's finger
   const taste = useRef(c.ctx.taste).current;
-  const key = JSON.stringify([c.cond, wardrobe.length]);
+  const key = JSON.stringify([c.cond, wardrobe.length, { ...data.settings, place: 0, tuned: 0 }]);
   const list = useMemo<Outfit[]>(() => {
     const ctx = { ...c.ctx, taste };
     const all = generate(wardrobe, { ctx, minScore: 40 });
@@ -48,6 +68,9 @@ export function Today() {
     return diverse(freshen(all.slice(0, 3000), past, today), 12, 34).map((o) => addAccessories(o, wardrobe, ctx));
   }, [key]);
   const i = Math.min(at, Math.max(0, list.length - 1)), o = list[i];
+  // Asked once after a thumbs down, answered with one tap or ignored
+  const [why, setWhy] = useState<Item[]>();
+  useEffect(() => { setAt(0); }, [key]);
   const step = (d: number) => setAt((i + d + list.length) % list.length);
 
   const swipe = useRef<number>(undefined);
@@ -64,8 +87,10 @@ export function Today() {
       </Page>
     );
   }
+  const lacks = o && coatFor(o.pieces.filter((p) => TYPES[p.type].slot !== 'coat'), wardrobe, c.ctx).lacks;
   const items = o ? o.pieces.map((p) => map.get(p.id)!).filter(Boolean) : [];
   const ids = items.map((x) => x.id);
+  const coat = c.ctx.inside ? items.find((x) => TYPES[x.attrs.type].slot === 'coat') : undefined;
   const rating = o && data.ratings.find((r) => outfitKey(r.ids) === outfitKey(ids))?.value;
   const isWorn = worn && outfitKey(worn.itemIds) === outfitKey(ids);
 
@@ -90,17 +115,20 @@ export function Today() {
           {o && <>
             <Score value={o.score} />
             <Reasons list={o.reasons} />
+            {(coat || lacks) && <p className="hint">{coat && `Für draußen drüber: ${coat.attrs.name}. `}{lacks && (lacks === 'warm' ? 'Eine wärmere Jacke fehlt dir noch.' : 'Eine wasserdichte Jacke fehlt dir noch.')}</p>}
+            {why && <Why items={why} onDone={() => setWhy(undefined)} />}
             <div className="actions actions-stick actions-today">
               <Button kind="primary" icon={<Check />} aria-pressed={!!isWorn} onClick={() => { void wearToday(isWorn ? [] : ids); if (!isWorn) toast('Für heute eingetragen'); }}>{isWorn ? 'Heute getragen' : 'Das ziehe ich an'}</Button>
               <Button className="only-wide" icon={<Shuffle />} onClick={() => go(`kombinieren/${ids.join('+')}`)}>Abwandeln</Button>
               <div className="actions-icons">
                 <Button kind="quiet" className="only-narrow" icon={<Shuffle />} aria-label="Abwandeln" onClick={() => go(`kombinieren/${ids.join('+')}`)} />
                 <Button kind="quiet" icon={<ThumbsUp />} aria-label="Gefällt mir" aria-pressed={rating === 1} onClick={() => rate(ids, rating === 1 ? 0 : 1)} />
-                <Button kind="quiet" icon={<ThumbsDown />} aria-label="Gefällt mir nicht" aria-pressed={rating === -1} onClick={() => { void rate(ids, rating === -1 ? 0 : -1); if (rating !== -1 && list.length > 1) step(1); }} />
+                <Button kind="quiet" icon={<ThumbsDown />} aria-label="Gefällt mir nicht" aria-pressed={rating === -1} onClick={() => { void rate(ids, rating === -1 ? 0 : -1); setWhy(rating === -1 ? undefined : items); if (rating !== -1 && list.length > 1) step(1); }} />
                 <Button kind="quiet" icon={<Bookmark />} aria-label="Outfit speichern" onClick={() => saveOutfit(items)} />
               </div>
             </div>
           </>}
+          {!data.settings.tuned && <a className="notice notice-row notice-go" href="#/vorlieben">Vorschläge auf dich einstellen<ChevronRight /></a>}
           {inbox > 0 && <a className="notice" href="#/pruefen">{inbox} {inbox === 1 ? 'neues Teil' : 'neue Teile'} prüfen<ChevronRight /></a>}
         </div>
       </div>

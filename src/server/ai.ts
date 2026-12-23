@@ -6,12 +6,17 @@ import { isHex } from '../style/color.ts';
 import { config } from './config.ts';
 
 /** Message is safe to show to the user. */
-export class AiError extends Error {}
+export class AiError extends Error {
+  /** Every further request would fail the same way */
+  fatal = false;
+}
+const fatal = (text: string) => Object.assign(new AiError(text), { fatal: true });
+const sleep = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
 
 type Part = { text: string } | { inlineData: { mimeType: string; data: string } };
 interface Reply { candidates?: { finishReason?: string; content?: { parts?: { text?: string; thought?: boolean; inlineData?: { mimeType: string; data: string } }[] } }[]; promptFeedback?: { blockReason?: string } }
 
-async function call(key: string, model: string, parts: Part[], generationConfig: object, timeout: number): Promise<Reply> {
+async function call(key: string, model: string, parts: Part[], generationConfig: object, timeout: number, tries = 3): Promise<Reply> {
   const direct = config.ai.base.includes('googleapis.com');
   let res: Response;
   try {
@@ -28,8 +33,13 @@ async function call(key: string, model: string, parts: Part[], generationConfig:
   const body = (await res.text()).slice(0, 500);
   console.error(`AI ${model} HTTP ${res.status}: ${body}`);
   if (res.status === 400) throw Object.assign(new AiError('Die KI hat die Anfrage nicht verstanden.'), { status: 400 });
-  if (res.status === 401 || res.status === 403) throw new AiError('Der KI-Schlüssel wurde abgelehnt. Prüf ihn in den Einstellungen.');
-  if (res.status === 402) throw new AiError('Dein KI-Guthaben ist aufgebraucht.');
+  if (res.status === 401 || res.status === 403) throw fatal('Der KI-Schlüssel wurde abgelehnt. Prüf ihn in den Einstellungen.');
+  if (res.status === 402) throw fatal('Dein KI-Guthaben ist aufgebraucht.');
+  // Many pictures at once run into limits, a short break is usually enough
+  if ((res.status === 429 || res.status === 503) && tries > 1) {
+    await sleep(Math.min(60, Number(res.headers.get('retry-after')) || config.ai.pause * (4 - tries)) * 1000);
+    return call(key, model, parts, generationConfig, timeout, tries - 1);
+  }
   if (res.status === 429) throw new AiError('Zu viele KI-Anfragen auf einmal. Warte kurz und versuch es noch einmal.');
   throw new AiError(`Die KI antwortet mit Fehler ${res.status}.`);
 }
@@ -81,23 +91,28 @@ export async function describe(key: string, photo: Buffer, hint?: string): Promi
   };
 }
 
-function studioPrompt(type: TypeId): string {
+/** What is known about the piece besides its photo. */
+export interface About { type: TypeId; name: string; brand?: string; blurred?: boolean }
+
+function studioPrompt({ type, name, brand, blurred }: About): string {
   const { slot } = TYPES[type];
   const view = slot === 'shoes' ? 'Zeige das Paar nebeneinander, leicht schräg von vorn oben, beide Schuhe vollständig.'
     : slot === 'glasses' ? 'Zeige die Brille aufgeklappt, exakt von vorn.'
     : slot === 'bottom' ? 'Zeige die Hose exakt von vorn, senkrecht hängend, Bund oben, beide Beine gerade und vollständig bis zum Saum.'
     : slot === 'extra' ? 'Zeige das Teil exakt von vorn.'
     : 'Zeige das Teil exakt von vorn, aufrecht und symmetrisch, wie auf einer unsichtbaren Puppe. Ärmel hängen locker neben dem Körper.';
+  const known = JSON.stringify([name, brand].filter(Boolean).join(', ').slice(0, 140));
   return `Mach aus diesem Foto ein sauberes Produktfoto genau dieses Kleidungsstücks (${TYPES[type].label}). ${view}
+Im Katalog heißt es ${known}. Zeig nur dieses eine Teil, auch wenn mehr zu sehen ist.${blurred ? '\nDas Foto ist klein und unscharf. Gib Stoff, Nähte und Kanten scharf und natürlich wieder. Wo etwas nicht zu erkennen ist, bleib schlicht.' : ''}
 Behalte alles, was das Teil ausmacht: exakte Farbe, Waschung, Stoffstruktur, Muster, Aufdruck, Logo, Nähte, Knöpfe, Taschen, Kragen und Länge. Erfinde keine Details dazu und lass keine weg. Glätte nur Falten vom Liegen.
 Weiches, gleichmäßiges Studiolicht ohne harte Schatten. Kein Mensch, kein Bügel, kein Hintergrund, kein Text, kein Schatten auf dem Boden. Das Teil füllt das Bild fast aus und ist nirgends angeschnitten.`;
 }
 
 /** Returns an image, transparent if the model can do that. The caller checks. */
-export async function frontView(key: string, photo: Buffer, type: TypeId): Promise<Buffer> {
-  const slot = TYPES[type].slot;
+export async function frontView(key: string, photo: Buffer, about: About): Promise<Buffer> {
+  const slot = TYPES[about.type].slot;
   const aspectRatio = slot === 'bottom' ? '2:3' : slot === 'shoes' || slot === 'glasses' ? '4:3' : '4:5';
-  const parts = [await jpeg(photo, 1536), { text: studioPrompt(type) }];
+  const parts = [await jpeg(photo, 1536), { text: studioPrompt(about) }];
   const image = { aspectRatio, imageSize: '1K' };
   let r: Reply;
   try {
@@ -105,7 +120,7 @@ export async function frontView(key: string, photo: Buffer, type: TypeId): Promi
   } catch (e) {
     // Older image models do not know transparency; white works with the local cut-out
     if ((e as { status?: number }).status !== 400) throw e;
-    r = await call(key, config.ai.imageModel, [parts[0], { text: `${studioPrompt(type)}\nHintergrund: reines Weiß.` }], { responseModalities: ['IMAGE'], imageConfig: image }, 240e3);
+    r = await call(key, config.ai.imageModel, [parts[0], { text: `${studioPrompt(about)}\nHintergrund: reines Weiß.` }], { responseModalities: ['IMAGE'], imageConfig: image }, 240e3);
   }
   const out = r.candidates?.[0]?.content?.parts?.findLast((p) => p.inlineData && !p.thought)?.inlineData;
   if (!out) throw new AiError(r.promptFeedback?.blockReason ? 'Die KI wollte dieses Foto nicht bearbeiten.' : 'Die KI hat kein Bild geliefert. Versuch es noch einmal.');

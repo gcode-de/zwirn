@@ -1,5 +1,5 @@
 // Finds what is missing: which purchase would open the most new good outfits, and where.
-import { info, type Fit, type Pattern, type Piece, type StyleTag, type TypeId } from './catalog.ts';
+import { info, needsIron, type Fit, type Pattern, type Piece, type StyleTag, type TypeId } from './catalog.ts';
 import { colorDistance, SWATCHES, type ColorName } from './color.ts';
 import { generate, GOOD, outfitKey, uppers, type GenerateOptions } from './outfits.ts';
 import { pairScorer, type Context, type OccasionId } from './score.ts';
@@ -88,7 +88,7 @@ const gain = (before: number, after: number) => Math.log2(1 + after) - Math.log2
 export const ENOUGH = 12;
 
 function count(wardrobe: Piece[], s: Situation, base: Context, pair: ReturnType<typeof pairScorer>, idea?: Piece, shared?: Map<Situation, Piece[][]>) {
-  const o: GenerateOptions = { ctx: { ...base, ...s.ctx }, minScore: GOOD, pair, stacks: 250, ...(idea && { fixed: [idea.id] }) };
+  const o: GenerateOptions = { ctx: { ...base, ...s.ctx, inside: false }, minScore: GOOD, pair, stacks: 250, ...(idea && { fixed: [idea.id] }) };
   // New trousers or shoes meet the same upper halves every time
   if (idea && shared && ['bottom', 'shoes'].includes(info(idea).slot)) {
     if (!shared.has(s)) shared.set(s, uppers(wardrobe, o));
@@ -140,6 +140,8 @@ export function tryIdeas(wardrobe: Piece[], base: Context, now: Coverage[], part
     const owned = wardrobe.some((p) => p.type === it.type && p.colors[0] && colorDistance(p.colors[0].hex, hex) < 0.13);
     if (owned) continue;
     const piece: Piece = { id: `idea:${it.type}:${it.color}:${it.material}`, type: it.type, colors: [{ hex, share: 1 }], pattern: it.pattern ?? 'uni', fit: it.fit ?? 'normal', material: it.material };
+    // Nobody should buy what they avoid wearing
+    if (['nie', 'selten'].includes(base.prefs?.[it.type] ?? '') || (base.noIron && needsIron(piece))) continue;
     const plus = [...wardrobe, piece];
     const seen = new Set<string>();
     const partner = new Map<string, number>();
@@ -154,7 +156,7 @@ export function tryIdeas(wardrobe: Piece[], base: Context, now: Coverage[], part
       if (before < ENOUGH) value += gain(before, after);
       for (const o of fresh) {
         // The same look with another coat on top is not a new look
-        seen.add(o.pieces.filter((p) => p === piece || info(p).slot !== 'jacket').map((p) => p.id).sort().join());
+        seen.add(o.pieces.filter((p) => p === piece || !['jacket', 'coat'].includes(info(p).slot)).map((p) => p.id).sort().join());
         for (const p of o.pieces) if (p.id !== piece.id) partner.set(p.id, (partner.get(p.id) ?? 0) + 1);
       }
     }

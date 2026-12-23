@@ -3,11 +3,12 @@
 Digitaler Kleiderschrank für den eigenen Server. Fotos rein, Outfits raus.
 
 - **Aufnehmen:** Fotografieren, Stapel hochladen, Bild einfügen oder Shop-Link einwerfen. Freistellen und Erkennen laufen lokal auf dem Server, ohne Schlüssel und ohne Kosten.
-- **Heute:** Vorschläge nach Wetter und Anlass, mit Punktzahl und Begründung. Was gestern getragen wurde, rutscht nach hinten.
+- **Heute:** Vorschläge nach Wetter und Anlass, mit Punktzahl und Begründung. Das Outfit passt fürs Zimmer, die Jacke für draußen kommt dazu. Was gestern getragen wurde, rutscht nach hinten.
+- **Vorlieben:** Wärmeempfinden, Bügeln, gern oder ungern getragene Arten. Ein Daumen runter fragt nach dem Grund und merkt ihn sich.
 - **Kombinieren:** Teile festhalten, den Rest mischen. Unter jedem Teil steht, wie gut es zu den gewählten passt.
 - **Was fehlt:** Welche Anschaffung die meisten neuen Outfits bringt, und für welche Situation der Schrank zu dünn ist.
 - **Reisen:** Die kleinste Packliste, die für jeden Tag und jede Aktivität ein gutes Outfit ergibt.
-- **Optional mit einem OpenCode-Schlüssel:** genauere Beschreibungen und eine saubere Frontalansicht aus schrägen Fotos.
+- **Optional mit einem OpenCode-Schlüssel:** genauere Beschreibungen und eine saubere Frontalansicht aus schrägen oder unscharfen Fotos, einzeln oder für alle auf einmal.
 
 ## Installieren
 

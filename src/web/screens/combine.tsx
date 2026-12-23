@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Bookmark, Check, Lock, LockOpen, Shuffle } from 'lucide-react';
-import { SLOTS, TYPES, type Slot } from '../../style/catalog.ts';
-import { diverse, generate, outfitKey, rankPartners } from '../../style/outfits.ts';
+import { SLOTS, TYPES, type Piece, type Slot } from '../../style/catalog.ts';
+import { coatFor, diverse, generate, outfitKey, rankPartners } from '../../style/outfits.ts';
 import { scoreOutfit } from '../../style/score.ts';
 import { ConditionsBar, useConditions } from '../conditions.tsx';
 import { Mat, Picture } from '../mat.tsx';
@@ -10,7 +10,7 @@ import { Button, Empty, Page, Reasons, Score, Tape } from '../ui.tsx';
 import { saveOutfit, wearToday } from './today.tsx';
 
 type Pick = Partial<Record<Slot, string>>;
-const OPTIONAL: Slot[] = ['jacket', 'mid', 'glasses', 'extra'];
+const OPTIONAL: Slot[] = ['coat', 'jacket', 'mid', 'glasses', 'extra'];
 
 export function Combine({ start }: { start: string[] }) {
   const data = useData();
@@ -20,11 +20,13 @@ export function Combine({ start }: { start: string[] }) {
   const given = start.filter((id) => map.get(id)?.status === 'active');
   const toPick = (ids: string[]): Pick => Object.fromEntries(ids.map((id) => [slotOf(id), id]));
 
+  const withCoat = (parts: Piece[]) => { const { coat } = coatFor(parts, wardrobe, c.ctx); return coat && !parts.some((p) => TYPES[p.type].slot === 'coat') ? [...parts, coat] : parts; };
+
   const [locked, setLocked] = useState<Slot[]>(() => (given.length === 1 ? [slotOf(given[0])] : []));
   const [pick, setPick] = useState<Pick>(() => {
     if (given.length > 1) return toPick(given);
     const best = generate(wardrobe, { ctx: c.ctx, fixed: given })[0];
-    return toPick(best ? best.pieces.map((p) => p.id) : given);
+    return toPick(best ? withCoat(best.pieces).map((p) => p.id) : given);
   });
   const seen = useRef<string[]>([]);
 
@@ -44,7 +46,7 @@ export function Combine({ start }: { start: string[] }) {
     if (!from.length) return toast('Mit den festgehaltenen Teilen geht keine Kombination auf.');
     const o = from[Math.floor(Math.random() * Math.min(5, from.length))];
     seen.current = [...(fresh.length ? seen.current : []), outfitKey(o.pieces.map((p) => p.id))];
-    setPick((old) => ({ ...toPick(o.pieces.map((p) => p.id)), ...(old.glasses && !barred.has('glasses') && { glasses: old.glasses }), ...(old.extra && { extra: old.extra }) }));
+    setPick((old) => ({ ...toPick((barred.has('coat') ? o.pieces : withCoat(o.pieces)).map((p) => p.id)), ...(old.glasses && !barred.has('glasses') && { glasses: old.glasses }), ...(old.extra && { extra: old.extra }) }));
   };
 
   const rows = SLOTS.filter((s) => wardrobe.some((p) => TYPES[p.type].slot === s.id));

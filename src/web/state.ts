@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { toPiece, type Item, type State } from '../shared.ts';
+import { personal, toPiece, type Item, type State } from '../shared.ts';
 import type { Piece } from '../style/catalog.ts';
 import { learnTaste } from '../style/outfits.ts';
 import { ApiError, httpApi, type Api } from './api.ts';
@@ -73,6 +73,18 @@ export const activeItems = memo((items: Item[]) => items.filter((i) => i.status 
 export const pieces = memo((items: Item[]): Piece[] => activeItems(items).map(toPiece));
 export const itemMap = memo((items: Item[]) => new Map(items.map((i) => [i.id, i])));
 export const taste = memo((r: State['ratings']) => learnTaste(r));
+/** What ratings need to know about the person. */
+export const me = (d: State) => personal(d.settings, taste(d.ratings));
+/** Changes when anything does that `me` depends on. */
+export const meKey = (d: State) => JSON.stringify([d.settings.styles, d.settings.feel, d.settings.inside, d.settings.noIron, d.settings.prefs, d.ratings.length]);
+/** Everything about the wardrobe that can change a rating. */
+export const wardrobeKey = memo((items: Item[]) => JSON.stringify(activeItems(items).map((i) => [i.id, i.attrs.type, i.attrs.colors[0]?.hex, i.attrs.formality, i.attrs.warmth, i.attrs.pattern, i.attrs.rain, i.attrs.iron, i.attrs.favorite])));
+export async function saveSettings(p: Parameters<Api['settings']>[0]) {
+  const before = getData().settings;
+  update((d) => ({ settings: { ...d.settings, ...(p as object) } }));
+  const s = await attempt(() => api.settings(p));
+  update(() => ({ settings: s ?? before }));
+}
 /** Last day each piece was worn, and how often. */
 export const wearStats = memo((wears: State['wears']) => {
   const m = new Map<string, { last: string; count: number }>();
@@ -91,8 +103,31 @@ export const isoDate = (d = new Date()) => `${d.getFullYear()}-${String(d.getMon
 const readRoute = () => location.hash.replace(/^#\/?/, '') || 'heute';
 let route = readRoute();
 const routeListeners = new Set<() => void>();
-addEventListener('hashchange', () => { route = readRoute(); routeListeners.forEach((l) => l()); scrollTo(0, 0); });
+const changed = () => { route = readRoute(); routeListeners.forEach((l) => l()); };
+
+// Going back finds the page where it was left
+const scrolls = new Map<string, number>();
+let entry: string = history.state?.k ?? crypto.randomUUID();
+history.scrollRestoration = 'manual';
+history.replaceState({ k: entry }, '');
+addEventListener('scroll', () => scrolls.set(entry, scrollY), { passive: true });
+addEventListener('hashchange', () => {
+  const known: string | undefined = history.state?.k;
+  entry = known ?? crypto.randomUUID();
+  if (!known) history.replaceState({ k: entry }, '');
+  const y = (known && scrolls.get(known)) || 0;
+  changed();
+  scrollTo(0, 0);
+  if (y) requestAnimationFrame(() => scrollTo(0, y));
+});
+/** Keeps filters in the address without adding a step to go back through. */
+export function setQuery(q: Record<string, string | undefined>) {
+  const p = new URLSearchParams(Object.entries(q).filter((e): e is [string, string] => !!e[1]));
+  history.replaceState(history.state, '', `#/${route.split('?')[0]}${p.size ? `?${p}` : ''}`);
+  changed();
+}
 export const useRoute = () => useSyncExternalStore((l) => { routeListeners.add(l); return () => routeListeners.delete(l); }, () => route);
+export const useQuery = () => new URLSearchParams(useRoute().split('?')[1]);
 export const go = (to: string) => { location.hash = `/${to}`; };
 export const goBack = (fallback: string) => (history.length > 1 ? history.back() : go(fallback));
 

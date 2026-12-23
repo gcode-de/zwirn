@@ -1,5 +1,5 @@
 // Packs a trip: the smallest set of pieces that dresses every day well and still mixes freely.
-import { info, rainproof, warmthOf, type Piece, type StyleTag } from './catalog.ts';
+import { info, rainproof, warmthOf, type Piece } from './catalog.ts';
 import { addAccessories, bySlot, generate, GOOD, outfitKey, type Outfit } from './outfits.ts';
 import { pairScorer, type Context, type OccasionId } from './score.ts';
 
@@ -17,8 +17,8 @@ export interface Trip {
   /** Pieces the user insists on, or never wants to take */
   pinned?: string[];
   excluded?: string[];
-  styles?: StyleTag[];
-  taste?: ReadonlyMap<string, number>;
+  /** How the traveller likes to dress. Trips are spent outdoors, so `inside` plays no part. */
+  base?: Pick<Context, 'styles' | 'taste' | 'feel' | 'prefs' | 'noIron'>;
 }
 
 export interface TripEvent { day: number; occasion: OccasionId; outfit?: Outfit }
@@ -70,14 +70,14 @@ export function planTrip(wardrobe: Piece[], trip: Trip): Packing {
   if (trip.rain) {
     const target = trip.tMin < 5 ? 6 : 2;
     const off = (p: Piece) => Math.abs(warmthOf(p) - target);
-    const coat = usable.filter((p) => info(p).slot === 'jacket' && rainproof(p) && off(p) < 3.5).sort((a, b) => Number(pinned.has(b.id)) - Number(pinned.has(a.id)) || off(a) - off(b))[0];
+    const coat = usable.filter((p) => ['jacket', 'coat'].includes(info(p).slot) && rainproof(p) && off(p) < 3.5).sort((a, b) => Number(pinned.has(b.id)) - Number(pinned.has(a.id)) || off(a) - off(b))[0];
     if (coat) pinned.add(coat.id);
     else warnings.push(target > 3 ? 'Für Schnee und Regen fehlt dir eine warme, wasserdichte Jacke.' : 'Für Regen fehlt dir eine leichte, wasserdichte Jacke.');
   }
 
   const events = schedule(trip);
-  const pair = pairScorer(trip.taste);
-  const ctxFor = (occasion: OccasionId): Context => ({ occasion, tMin: trip.tMin, tMax: trip.tMax, rain: false, styles: trip.styles, taste: trip.taste });
+  const pair = pairScorer(trip.base?.taste);
+  const ctxFor = (occasion: OccasionId): Context => ({ ...trip.base, inside: false, occasion, tMin: trip.tMin, tMax: trip.tMax, rain: false });
 
   const options = new Map<OccasionId, Outfit[]>();
   for (const { occasion } of events) {
@@ -112,7 +112,7 @@ export function planTrip(wardrobe: Piece[], trip: Trip): Packing {
           if (!bag.has(p.id)) c += itemCost(p);
           if (lastWorn.get(p.id) !== events[i].day && (used.get(p.id) ?? 0) >= wears(p)) c += 60;
           // The same visible top two days in a row looks like no change at all
-          if (info(p).slot !== 'shoes' && info(p).slot !== 'jacket' && Math.abs((lastWorn.get(p.id) ?? -9) - events[i].day) === 1) c += info(p).slot === 'bottom' ? 2 : 6;
+          if (!['shoes', 'jacket', 'coat'].includes(info(p).slot) && Math.abs((lastWorn.get(p.id) ?? -9) - events[i].day) === 1) c += info(p).slot === 'bottom' ? 2 : 6;
         }
         if (seen.has(outfitKey(o.pieces.map((p) => p.id)))) c += 14;
         if (c < bestCost) [best, bestCost] = [o, c];
@@ -176,8 +176,8 @@ export function planTrip(wardrobe: Piece[], trip: Trip): Packing {
   const overused = [...countDays(events, plan.chosen)].filter(([p, days]) => days.size > wears(p));
   if (overused.length) warnings.push(`${overused.map(([p]) => info(p).label).filter(uniq).join(', ')}: zu wenig Wechsel für ${trip.days} Tage. Einmal waschen einplanen oder mehr davon mitnehmen.`);
 
-  const bulky = pieces.filter((p) => ['jacket', 'shoes', 'mid', 'bottom'].includes(info(p).slot) && info(p).bulk >= HEAVY);
-  const wear = (['jacket', 'shoes', 'bottom'] as const).flatMap((slot) => bulky.filter((p) => info(p).slot === slot).sort((a, b) => info(b).bulk - info(a).bulk).slice(0, 1)).map((p) => p.id);
+  const bulky = pieces.filter((p) => ['jacket', 'coat', 'shoes', 'mid', 'bottom'].includes(info(p).slot) && info(p).bulk >= HEAVY);
+  const wear = (['coat', 'jacket', 'shoes', 'bottom'] as const).flatMap((slot) => bulky.filter((p) => info(p).slot === slot).sort((a, b) => info(b).bulk - info(a).bulk).slice(0, 1)).map((p) => p.id);
 
   return { pieces, wear, events: planned, combos: combos.size, essentials: essentials(trip), warnings };
 }

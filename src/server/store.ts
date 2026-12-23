@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import sharp from 'sharp';
-import { autoName, DEFAULT_SETTINGS, patchAttrs, type Attrs, type Images, type ImageUse, type Item, type ItemStatus, type Settings } from '../shared.ts';
+import { autoName, blurred, DEFAULT_SETTINGS, patchAttrs, type Attrs, type Images, type ImageUse, type Item, type ItemStatus, type Settings } from '../shared.ts';
 import { info } from '../style/catalog.ts';
 import { AiError, describe, frontView } from './ai.ts';
 import type { User } from './auth.ts';
@@ -25,7 +25,8 @@ const toItem = (r: Row): Item => ({
 });
 
 export class Store {
-  private working = false;
+  /** Running jobs per kind */
+  private running = { process: new Set<number>(), studio: new Set<number>() };
   private db: Db;
   private vision: Eyes;
   private root: string;
@@ -54,12 +55,12 @@ export class Store {
   // ---------- Writing ----------
 
   async add(userId: string, photo: Buffer, title?: string): Promise<Item> {
-    let original: Buffer, ratio: number;
+    let original: Buffer, ratio: number, px: number;
     try {
       const { data, info: meta } = await sharp(photo, { limitInputPixels: 80e6 }).rotate().resize(2400, 2400, { fit: 'inside', withoutEnlargement: true })
         .flatten({ background: '#fff' }).jpeg({ quality: 88 }).toBuffer({ resolveWithObject: true });
       if (Math.min(meta.width, meta.height) < 60) throw new Error('tiny');
-      [original, ratio] = [data, meta.width / meta.height];
+      [original, ratio, px] = [data, meta.width / meta.height, Math.max(meta.width, meta.height)];
     } catch {
       throw new InputError('Dieses Bild lässt sich nicht lesen. JPEG, PNG und WebP funktionieren.');
     }
@@ -67,7 +68,7 @@ export class Store {
     await mkdir(dir, { recursive: true });
     await writeFile(join(dir, name), original);
     const attrs: Attrs = { type: 'tshirt', name: title?.slice(0, 80) || 'Neues Teil', colors: [{ hex: '#8d9094', share: 1 }], pattern: 'uni', fit: 'normal', material: 'Baumwolle' };
-    const images: Images = { use: 'original', original: name, ratio };
+    const images: Images = { use: 'original', original: name, ratio, px };
     this.db.tx(() => {
       this.db.run('INSERT INTO items (id, user_id, status, attrs, images, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)', id, userId, 'processing', JSON.stringify(attrs), JSON.stringify(images), now(), now());
       this.db.run('INSERT INTO jobs (item_id, user_id, kind, created_at) VALUES (?, ?, ?, ?)', id, userId, 'process', now());
@@ -101,6 +102,11 @@ export class Store {
   enqueue(userId: string, id: string, kind: 'process' | 'studio') {
     this.db.run('INSERT OR IGNORE INTO jobs (item_id, user_id, kind, created_at) VALUES (?, ?, ?, ?)', id, userId, kind, now());
     void this.work();
+  }
+
+  /** Drops what has not started yet. */
+  cancelStudio(userId: string) {
+    for (const { id } of this.db.all<{ id: number }>("SELECT id FROM jobs WHERE user_id = ? AND kind = 'studio'", userId)) if (!this.running.studio.has(id)) this.db.run('DELETE FROM jobs WHERE id = ?', id);
   }
 
   /** Chooses which picture stands for the item. */
@@ -156,30 +162,47 @@ export class Store {
 
   // ---------- Queue ----------
 
-  /** One job at a time: the models need the memory, and photos arrive in bursts. */
+  /**
+   * Local models work on one photo at a time, they need the memory. Pictures from the cloud only wait,
+   * so a few run side by side and never hold up a new photo.
+   */
   async work(): Promise<void> {
-    if (this.working) return;
-    this.working = true;
-    try {
-      for (;;) {
-        const job = this.db.get<{ id: number; item_id: string; user_id: string; kind: 'process' | 'studio'; attempts: number }>('SELECT * FROM jobs ORDER BY id LIMIT 1');
-        if (!job) break;
-        const item = this.get(job.user_id, job.item_id);
-        // Counted first: a job that takes the process down must not do so for ever
-        this.db.run('UPDATE jobs SET attempts = attempts + 1 WHERE id = ?', job.id);
-        try {
-          if (item && job.attempts < 2) await (job.kind === 'process' ? this.process(job.user_id, item) : this.studio(job.user_id, item));
-          else if (item) throw new Error('gave up after two attempts');
-        } catch (e) {
-          console.error(`job ${job.kind} ${job.item_id}:`, e);
-          const problem = e instanceof AiError || e instanceof MemoryError ? e.message : job.kind === 'process' ? 'Das Foto ließ sich nicht verarbeiten. Trag die Angaben von Hand ein.' : 'Die Frontalansicht hat nicht geklappt.';
-          const fresh = this.get(job.user_id, job.item_id);
-          if (fresh) this.save(job.user_id, fresh, { problem, status: fresh.status === 'processing' ? 'review' : fresh.status });
-        }
+    await Promise.all([this.lane('process'), this.lane('studio'), this.lane('studio'), this.lane('studio')]);
+  }
+
+  private async lane(kind: 'process' | 'studio') {
+    const running = this.running[kind];
+    while (running.size < (kind === 'process' ? 1 : 3)) {
+      const job = this.db.all<{ id: number; item_id: string; user_id: string; attempts: number }>('SELECT * FROM jobs WHERE kind = ? ORDER BY id LIMIT 4', kind).find((j) => !running.has(j.id));
+      if (!job) return;
+      running.add(job.id);
+      const item = this.get(job.user_id, job.item_id);
+      // Counted first: a job that takes the process down must not do so for ever
+      this.db.run('UPDATE jobs SET attempts = attempts + 1 WHERE id = ?', job.id);
+      try {
+        if (item && job.attempts < 2) await this[kind](job.user_id, item);
+        else if (item) throw new Error('gave up after two attempts');
+      } catch (e) {
+        console.error(`job ${kind} ${job.item_id}:`, e);
+        const problem = e instanceof AiError || e instanceof MemoryError ? e.message : kind === 'process' ? 'Das Foto ließ sich nicht verarbeiten. Trag die Angaben von Hand ein.' : 'Die Frontalansicht hat nicht geklappt.';
+        const fresh = this.get(job.user_id, job.item_id);
+        if (fresh) this.save(job.user_id, fresh, { problem, status: fresh.status === 'processing' ? 'review' : fresh.status });
+        // Without credit the rest of the batch would only collect errors
+        if (e instanceof AiError && e.fatal && kind === 'studio') this.db.run("DELETE FROM jobs WHERE user_id = ? AND kind = 'studio'", job.user_id);
+      } finally {
         this.db.run('DELETE FROM jobs WHERE id = ?', job.id);
+        running.delete(job.id);
       }
-    } finally {
-      this.working = false;
+    }
+  }
+
+  /** Photos from before their size was noted. */
+  async measure() {
+    for (const { user_id, id } of this.db.all<{ user_id: string; id: string }>("SELECT user_id, id FROM items WHERE json_extract(images, '$.px') IS NULL AND json_extract(images, '$.original') IS NOT NULL")) {
+      try {
+        const { width, height } = await sharp(await this.read(user_id, this.get(user_id, id)!, 'original')).metadata();
+        this.db.run("UPDATE items SET images = json_set(images, '$.px', ?) WHERE id = ?", Math.max(width, height), id);
+      } catch (e) { console.error(`measure ${id}:`, e); }
     }
   }
 
@@ -220,18 +243,13 @@ export class Store {
   private async studio(userId: string, item: Item) {
     const { key } = this.owner(userId);
     if (!key) throw new AiError('Für die Frontalansicht fehlt der KI-Schlüssel.');
-    let png: Buffer = await sharp(await frontView(key, await this.read(userId, item, 'original'), item.attrs.type)).png().toBuffer();
+    const about = { ...item.attrs, blurred: blurred(item.images) };
+    let png: Buffer = await sharp(await frontView(key, await this.read(userId, item, 'original'), about)).png().toBuffer();
     if (!(await isTransparent(png))) png = (await this.vision.cutout(png)).png;
     const fresh = this.get(userId, item.id);
     if (!fresh) return;
-    const old = fresh.images.studio;
-    const studio = await this.writeCut(userId, item.id, 'studio', png);
-    // The user compares first and then decides, so `use` stays as it is
-    if (fresh.images.use === 'studio') await this.withThumb(userId, fresh, { ...fresh.images, studio }, { problem: null });
-    else {
-      this.save(userId, fresh, { images: { ...fresh.images, studio }, problem: null });
-      if (old) await rm(join(this.dir(userId, item.id), old), { force: true });
-    }
+    // The new picture is nearly always the better one, so it shows at once. The others stay a tap away.
+    await this.withThumb(userId, fresh, { ...fresh.images, studio: await this.writeCut(userId, item.id, 'studio', png), use: 'studio' }, { problem: null });
   }
 
   private owner(userId: string): { key?: string; settings: Settings } {

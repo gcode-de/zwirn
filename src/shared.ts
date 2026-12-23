@@ -1,7 +1,7 @@
 // Types and validation shared by server and web app.
 import { FITS, isTypeId, PATTERNS, TYPES, type Fit, type ItemColor, type Pattern, type Piece, type StyleTag, type TypeId } from './style/catalog.ts';
 import { colorName, isHex } from './style/color.ts';
-import { OCCASIONS, type OccasionId } from './style/score.ts';
+import { OCCASIONS, type Context, type OccasionId, type Pref, type Prefs } from './style/score.ts';
 import type { Trip } from './style/trip.ts';
 
 export interface Attrs extends Omit<Piece, 'id'> {
@@ -25,9 +25,15 @@ export interface Images {
   cutout?: string;
   studio?: string;
   thumb?: string;
+  /** Longest side of the photo in pixels. Small ones look blurred */
+  px?: number;
   /** Width divided by height of the image in use */
   ratio: number;
 }
+
+/** Below this a picture looks soft on a phone. */
+export const SHARP = 1100;
+export const blurred = (i: Images) => !i.studio && !!i.px && i.px < SHARP;
 
 export type ItemStatus = 'processing' | 'review' | 'active' | 'archived';
 export interface Item {
@@ -45,7 +51,22 @@ export interface Item {
 export interface SavedOutfit { id: string; name: string; itemIds: string[]; createdAt: string }
 export type TripData = Omit<Trip, 'taste' | 'styles'> & { name: string; start?: string; packed: string[] };
 export interface SavedTrip { id: string; data: TripData }
-export interface Settings { styles: StyleTag[]; place?: { name: string; lat: number; lon: number }; autoDescribe: boolean }
+export interface Settings { styles: StyleTag[]; place?: { name: string; lat: number; lon: number }; autoDescribe: boolean;
+  /** Degrees the wearer feels warmer than most */
+  feel: number;
+  /** Dress for the room, coat on top */
+  inside: boolean;
+  noIron: boolean;
+  prefs: Prefs;
+  /** The wearer has looked at the preferences once */
+  tuned?: boolean;
+}
+export const FEEL = { min: -4, max: 8 };
+export const PREFS: Record<Pref, string> = { nie: 'Nie', selten: 'Selten', gern: 'Gern' };
+
+/** The part of a rating context that belongs to the person, not to the day. */
+export const personal = (s: Settings, taste?: Context['taste']) => ({ styles: s.styles, feel: s.feel, inside: s.inside, noIron: s.noIron, prefs: s.prefs, taste });
+
 export interface ApiToken { id: string; label: string; createdAt: string; lastUsedAt?: string }
 
 export interface State {
@@ -61,7 +82,7 @@ export interface State {
   revision: string;
 }
 
-export const DEFAULT_SETTINGS: Settings = { styles: ['casual', 'smart'], autoDescribe: true };
+export const DEFAULT_SETTINGS: Settings = { styles: ['casual', 'smart'], autoDescribe: true, feel: 0, inside: true, noIron: false, prefs: {} };
 
 export const toPiece = (i: Item): Piece => ({ id: i.id, ...i.attrs });
 export const autoName = (type: TypeId, colors: ItemColor[]) => `${TYPES[type].label} ${colors[0] ? colorName(colors[0].hex) : ''}`.trim();
@@ -79,7 +100,7 @@ export function patchAttrs(old: Attrs, patch: unknown): Attrs {
   if (isTypeId(p.type) && p.type !== a.type) {
     a.type = p.type;
     // Values that described the old type no longer hold
-    delete a.formality; delete a.warmth; delete a.rain;
+    delete a.formality; delete a.warmth; delete a.rain; delete a.iron;
   }
   if (Array.isArray(p.colors)) {
     const c = p.colors.filter((x) => isHex(x?.hex)).slice(0, 4).map((x) => ({ hex: String(x.hex).toLowerCase(), share: num(x.share, 0, 1) ?? 0 }));
@@ -99,7 +120,7 @@ export function patchAttrs(old: Attrs, patch: unknown): Attrs {
     if (p[k] === null) delete a[k];
     else { const v = num(p[k], min, max); if (v !== undefined) a[k] = v; }
   }
-  for (const k of ['favorite', 'rain'] as const) {
+  for (const k of ['favorite', 'rain', 'iron'] as const) {
     if (p[k] === null) delete a[k];
     else if (typeof p[k] === 'boolean') a[k] = p[k];
   }
@@ -111,7 +132,9 @@ export function patchSettings(old: Settings, patch: unknown): Settings {
   const p = (patch && typeof patch === 'object' ? patch : {}) as Record<string, unknown>;
   const s = { ...old };
   if (Array.isArray(p.styles)) s.styles = STYLE_TAGS.filter((t) => (p.styles as unknown[]).includes(t));
-  if (typeof p.autoDescribe === 'boolean') s.autoDescribe = p.autoDescribe;
+  for (const k of ['autoDescribe', 'inside', 'noIron', 'tuned'] as const) if (typeof p[k] === 'boolean') s[k] = p[k];
+  s.feel = num(p.feel, FEEL.min, FEEL.max) ?? s.feel;
+  if (p.prefs && typeof p.prefs === 'object') s.prefs = Object.fromEntries(Object.entries(p.prefs).filter(([t, v]) => isTypeId(t) && has(PREFS, v)));
   if (p.place === null) delete s.place;
   const pl = p.place as Record<string, unknown> | undefined | null;
   if (pl && typeof pl === 'object') {

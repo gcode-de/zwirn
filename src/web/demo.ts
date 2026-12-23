@@ -1,5 +1,5 @@
 // The demo build: everything lives in memory, the data comes from the demo folder.
-import { cleanTrip, patchAttrs, patchSettings, type Item, type State } from '../shared.ts';
+import { cleanTrip, DEFAULT_SETTINGS, patchAttrs, patchSettings, type Item, type State } from '../shared.ts';
 import { ApiError, type Api } from './api.ts';
 
 let s: State;
@@ -12,7 +12,7 @@ const only = (what: string): never => { throw new ApiError(422, `${what} gibt es
 
 export const demoApi: Api = {
   login: async () => ({}), logout: async () => ({}), password: async () => ({}),
-  state: async () => { s ??= await (await fetch('./demo/state.json')).json(); return clone(s); },
+  state: async () => { s ??= await (await fetch('./demo/state.json')).json(); return { ...clone(s), settings: { ...DEFAULT_SETTINGS, ...s.settings } }; },
   items: async () => clone(s.items),
   upload: async (files) => {
     const added: Item[] = files.map((f) => {
@@ -30,6 +30,7 @@ export const demoApi: Api = {
   rotate: async () => only('Das Drehen'),
   useImage: async (id, use) => { const i = find(id); i.images.use = use; return clone(i); },
   studio: async () => only('Die KI-Frontalansicht'),
+  studioMany: async () => only('Die KI-Frontalansicht'), studioStop: async () => clone(s.items), imageLink: async () => only('Das Holen von Bildern'),
   replaceImage: async () => only('Das Ersetzen von Bildern'),
   saveOutfit: async (name, itemIds) => { const o = { id: uid(), name, itemIds, createdAt: new Date().toISOString() }; s.outfits.unshift(o); return clone(o); },
   renameOutfit: async (id, name) => { const o = s.outfits.find((x) => x.id === id); if (o) o.name = name; },
@@ -37,7 +38,7 @@ export const demoApi: Api = {
   rate: async () => {}, wear: async () => {},
   saveTrip: async (id, d) => { const data = cleanTrip(d)!; s.trips = [{ id, data }, ...s.trips.filter((t) => t.id !== id)]; return { id, data }; },
   removeTrip: async (id) => { s.trips = s.trips.filter((t) => t.id !== id); },
-  settings: async (p) => (s.settings = patchSettings(s.settings, p)),
+  settings: async (p) => (s.settings = patchSettings({ ...DEFAULT_SETTINGS, ...s.settings }, p)),
   aiKey: async () => only('Ein KI-Zugang'), addToken: async () => only('Zugänge'), removeToken: async () => {},
   places: async () => only('Die Ortssuche'), weather: async () => only('Das Wetter'),
   img: (i, kind) => {

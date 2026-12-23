@@ -25,7 +25,7 @@ const FOR: Partial<Record<TypeId, keyof typeof SHAPES>> = {
   shorts: 'shorts', jeansshorts: 'shorts', sportshorts: 'shorts', badehose: 'shorts', boots: 'boot', wanderschuhe: 'boot', sandalen: 'sandal',
   cap: 'cap', muetze: 'cap', schal: 'strip', guertel: 'strip', hut: 'hat', tasche: 'bag', handschuhe: 'strip',
 };
-const BY_SLOT = { top: 'long', mid: 'long', jacket: 'jacket', bottom: 'trousers', shoes: 'shoe', glasses: 'glasses', extra: 'cap' } as const;
+const BY_SLOT = { top: 'long', mid: 'long', jacket: 'jacket', coat: 'jacket', bottom: 'trousers', shoes: 'shoe', glasses: 'glasses', extra: 'cap' } as const;
 
 export function Silhouette({ type, color }: { type: TypeId; color: string }) {
   const [body, ...seams] = SHAPES[FOR[type] ?? BY_SLOT[TYPES[type].slot]].split(/ (?=M)/);

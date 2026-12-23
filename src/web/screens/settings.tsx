@@ -1,15 +1,13 @@
 import { useState } from 'react';
-import { Copy, LogOut, Trash2 } from 'lucide-react';
-import type { StyleTag } from '../../style/catalog.ts';
+import { ChevronRight, Copy, LogOut, SlidersHorizontal, Sparkles, Trash2 } from 'lucide-react';
+import { blurred } from '../../shared.ts';
 import { PlaceField } from '../place.tsx';
-import { api, attempt, DEMO, load, toast, update, useData } from '../state.ts';
-import { Button, Chips, Field, Page, Toggle } from '../ui.tsx';
-
-const STYLES: { id: StyleTag; label: string }[] = [{ id: 'casual', label: 'Casual' }, { id: 'smart', label: 'Smart Casual' }, { id: 'business', label: 'Business' }, { id: 'sport', label: 'Sportlich' }];
+import { api, attempt, DEMO, load, saveSettings, toast, update, useData } from '../state.ts';
+import { Button, Field, Page, Toggle } from '../ui.tsx';
 
 export function Settings() {
-  const { settings, ai, tokens, user, revision } = useData();
-  const save = async (p: Parameters<typeof api.settings>[0]) => { const s = await attempt(() => api.settings(p)); if (s) update(() => ({ settings: s })); };
+  const { settings, items, ai, tokens, user, revision } = useData();
+  const soft = items.filter((i) => i.status === 'active' && blurred(i.images)).length;
   const [key, setKey] = useState('');
   const [label, setLabel] = useState('');
   const [fresh, setFresh] = useState<string>();
@@ -18,10 +16,9 @@ export function Settings() {
   return (
     <Page title="Einstellungen">
       <section className="settings">
-        <h2>Dein Stil</h2>
-        <Chips multi label="Dein Stil" value={settings.styles} onChange={(s) => save({ styles: settings.styles.includes(s) ? settings.styles.filter((x) => x !== s) : [...settings.styles, s] })} options={STYLES} />
-        <p className="hint">Bestimmt, welche Vorschläge und Kaufideen zuerst kommen.</p>
-        <PlaceField key={settings.place?.name} label="Dein Ort" value={settings.place?.name.split(',')[0] ?? ''} hint="Für die Wettervorhersage auf der Startseite." onPick={(place) => save({ place })} />
+        <a className="goto" href="#/vorlieben"><SlidersHorizontal /><span><b>Vorlieben</b><small>Wärme, Bügeln, was du gern trägst, dein Stil</small></span><ChevronRight /></a>
+        <a className="goto" href="#/bilder"><Sparkles /><span><b>Bilder auffrischen</b><small>{soft ? `${soft} ${soft === 1 ? 'Bild wirkt' : 'Bilder wirken'} unscharf` : 'Unscharfe Bilder von der KI neu erzeugen lassen'}</small></span><ChevronRight /></a>
+        <PlaceField key={settings.place?.name} label="Dein Ort" value={settings.place?.name.split(',')[0] ?? ''} hint="Für die Wettervorhersage auf der Startseite." onPick={(place) => saveSettings({ place })} />
       </section>
       <section className="settings">
         <h2>KI-Zugang</h2>
@@ -31,8 +28,8 @@ export function Settings() {
           <Button type="submit" disabled={key.trim().length < 10}>Speichern</Button>
           {ai.own && <Button kind="quiet" icon={<Trash2 />} aria-label="Schlüssel entfernen" onClick={async () => { if ((await attempt(() => api.aiKey(null))) !== undefined) void refresh(); }} />}
         </form>
-        <Toggle label="Neue Fotos automatisch beschreiben lassen" hint="Kostet weniger als einen Cent pro Foto. Das Foto geht dafür an den KI-Anbieter." checked={settings.autoDescribe} onChange={(autoDescribe) => save({ autoDescribe })} />
-        <p className="hint">Eine Frontalansicht kostet etwa vier Cent und entsteht nur auf Knopfdruck. Den Schlüssel bekommst du auf opencode.ai unter Console.</p>
+        <Toggle label="Neue Fotos automatisch beschreiben lassen" hint="Kostet weniger als einen Cent pro Foto. Das Foto geht dafür an den KI-Anbieter." checked={settings.autoDescribe} onChange={(autoDescribe) => saveSettings({ autoDescribe })} />
+        <p className="hint">Eine Frontalansicht kostet etwa 3,4 US-Cent und entsteht nur auf Knopfdruck. Den Schlüssel bekommst du auf opencode.ai unter Console.</p>
       </section>
       <section className="settings">
         <h2>Zugang für andere Programme</h2>

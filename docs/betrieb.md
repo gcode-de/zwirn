@@ -72,6 +72,7 @@ Zurückspielen: Dienst stoppen, `podman volume import zwirn-data datei.tar`, Die
 | `ZWIRN_AI_BASE` | OpenCode Console | Für Google direkt: `https://generativelanguage.googleapis.com/v1beta` |
 | `ZWIRN_AI_VISION_MODEL` | `gemini-3.8-flash` | Modell für Beschreibungen |
 | `ZWIRN_AI_IMAGE_MODEL` | `gemini-nano-banana-3` | Modell für Frontalansichten |
+| `ZWIRN_AI_PAUSE` | 12 | Sekunden Pause, wenn der Anbieter zu viele Anfragen meldet |
 
 Weitere Konten lassen sich in der Oberfläche noch nicht anlegen. Die Datenbank trennt sie bereits, und dieser Befehl legt eines an:
 

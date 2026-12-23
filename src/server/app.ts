@@ -173,6 +173,18 @@ export async function buildApp(db: Db, store: Store, opts: { webDir?: string; lo
       store.enqueue(req.user.id, item.id, 'studio');
       return store.get(req.user.id, item.id);
     });
+    api.post<{ Body: { ids?: unknown } }>('/api/studio', async (req) => {
+      if (!(req.user.ai_key ?? config.ai.key)) throw new InputError('Hinterleg zuerst einen KI-Schlüssel in den Einstellungen.');
+      for (const id of cleanIds(req.body?.ids, 300)) if (store.get(req.user.id, id)?.images.original) store.enqueue(req.user.id, id, 'studio');
+      return store.list(req.user.id);
+    });
+    api.delete('/api/studio', async (req) => { store.cancelStudio(req.user.id); return store.list(req.user.id); });
+    api.post<Id & { Body: { url?: unknown } }>('/api/items/:id/image-link', async (req, reply) => {
+      const item = store.get(req.user.id, req.params.id);
+      if (!item || item.status === 'processing') return notFound(reply);
+      const { image } = await fetchImage(String(req.body?.url ?? ''));
+      return (await store.replaceImage(req.user.id, item.id, image)) ?? notFound(reply);
+    });
     api.post<Id & { Body: { use?: unknown } }>('/api/items/:id/use', async (req, reply) => {
       const use = req.body?.use as ImageUse;
       if (!['original', 'cutout', 'studio'].includes(use)) throw new InputError('Dieses Bild gibt es nicht.');

@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Archive, ArchiveRestore, ArrowLeft, Heart, Plus, RotateCcw, RotateCw, Shuffle, Sparkles, Trash2, Upload, X } from 'lucide-react';
+import { Archive, ArchiveRestore, ArrowLeft, Heart, Plus, Link2, RotateCcw, RotateCw, Search, Shuffle, Sparkles, Trash2, Upload, X } from 'lucide-react';
 import type { Attrs, ImageUse, Item } from '../../shared.ts';
 import { toPiece } from '../../shared.ts';
-import { FITS, formalityOf, info, MATERIALS, PATTERNS, rainproof, SLOTS, TYPE_IDS, TYPES, warmthOf, type Fit, type Pattern, type TypeId } from '../../style/catalog.ts';
+import { FITS, formalityOf, info, MATERIALS, needsIron, PATTERNS, rainproof, SLOTS, TYPE_IDS, TYPES, warmthOf, type Fit, type Pattern, type TypeId } from '../../style/catalog.ts';
 import { colorName, SWATCHES } from '../../style/color.ts';
 import { rankPartners } from '../../style/outfits.ts';
 import { Picture } from '../mat.tsx';
-import { api, attempt, DEMO, getData, go, goBack, itemMap, pieces, putItem, taste, toast, update, useData, wearStats } from '../state.ts';
+import { api, attempt, DEMO, getData, go, goBack, itemMap, me, meKey, pieces, putItem, toast, update, useData, wearStats } from '../state.ts';
 import { Button, Chips, Dialog, Empty, Field, Page, Toggle } from '../ui.tsx';
 import { Tile } from './closet.tsx';
 
@@ -68,7 +68,7 @@ export function Editor({ item, change, more = false }: { item: Item; change: Ret
     <div className="editor">
       <Field label="Name">{(id) => <input id={id} value={a.name} maxLength={80} onChange={(e) => change({ name: e.target.value })} />}</Field>
       <Field label="Art" hint={a.unsure ? 'Hier war die Erkennung unsicher.' : undefined}>{(id) => (
-        <select id={id} value={a.type} onChange={(e) => change({ type: e.target.value as TypeId, formality: null, warmth: null, rain: null })}>
+        <select id={id} value={a.type} onChange={(e) => change({ type: e.target.value as TypeId, formality: null, warmth: null, rain: null, iron: null })}>
           {SLOTS.map((s) => <optgroup key={s.id} label={s.label}>{TYPE_IDS.filter((t) => TYPES[t].slot === s.id).map((t) => <option key={t} value={t}>{TYPES[t].label}</option>)}</optgroup>)}
         </select>)}
       </Field>
@@ -79,7 +79,8 @@ export function Editor({ item, change, more = false }: { item: Item; change: Ret
         <Field label="Material">{(id) => <select id={id} value={a.material} onChange={(e) => change({ material: e.target.value })}>{[...new Set([a.material, ...MATERIALS])].map((m) => <option key={m}>{m}</option>)}</select>}</Field>
         <Field label={`Wie schick? ${FORMAL[Math.round(formalityOf(p)) - 1]}`}>{(id) => <input id={id} type="range" className="tape-range" min="1" max="5" step="0.1" value={formalityOf(p)} onChange={(e) => change({ formality: Number(e.target.value) })} />}</Field>
         {!['glasses'].includes(info(p).slot) && <Field label={`Wie warm? ${warmthOf(p) < 1.5 ? 'luftig' : warmthOf(p) < 3 ? 'normal' : warmthOf(p) < 5 ? 'warm' : 'sehr warm'}`}>{(id) => <input id={id} type="range" className="tape-range" min="0" max="8" step="0.2" value={warmthOf(p)} onChange={(e) => change({ warmth: Number(e.target.value) })} />}</Field>}
-        {['jacket', 'shoes'].includes(info(p).slot) && <Toggle label="Hält Regen ab" checked={rainproof(p)} onChange={(rain) => change({ rain })} />}
+        {['top', 'jacket', 'bottom'].includes(info(p).slot) && <Toggle label="Muss gebügelt werden" checked={needsIron(p)} onChange={(iron) => change({ iron })} />}
+        {['coat', 'jacket', 'shoes'].includes(info(p).slot) && <Toggle label="Hält Regen ab" checked={rainproof(p)} onChange={(rain) => change({ rain })} />}
         <div className="pair">
           <Field label="Marke">{(id) => <input id={id} value={a.brand ?? ''} maxLength={60} onChange={(e) => change({ brand: e.target.value || null })} />}</Field>
           <Field label="Größe">{(id) => <input id={id} value={a.size ?? ''} maxLength={30} onChange={(e) => change({ size: e.target.value || null })} />}</Field>
@@ -97,6 +98,8 @@ export function PictureTools({ item }: { item: Item }) {
   const { ai } = useData();
   const [busy, setBusy] = useState(false);
   const act = async (fn: () => Promise<Item>) => { setBusy(true); const r = await attempt(fn); if (r) putItem(r); setBusy(false); };
+  const [link, setLink] = useState<string>();
+  const search = `https://www.google.com/search?udm=2&q=${encodeURIComponent([item.attrs.brand, item.attrs.name].filter(Boolean).join(' '))}`;
   const have = USES.filter((u) => item.images[u.id]);
   return (
     <div className="picture-tools" aria-busy={busy}>
@@ -113,7 +116,15 @@ export function PictureTools({ item }: { item: Item }) {
           ? <Button disabled={busy || item.studioRunning} icon={<Sparkles />} onClick={() => act(() => api.studio(item.id))}>{item.studioRunning ? 'KI arbeitet, etwa 30 Sekunden' : item.images.studio ? 'Neue Frontalansicht' : 'Frontalansicht erzeugen'}</Button>
           : <a className="btn btn-quiet" href="#/einstellungen"><Sparkles />Frontalansicht</a>}
         <label className="btn btn-quiet"><Upload />Eigenes Bild<input type="file" className="sr" accept="image/jpeg,image/png,image/webp" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void act(() => api.replaceImage(item.id, f)); }} /></label>
+        <Button kind="quiet" icon={<Link2 />} aria-expanded={link !== undefined} onClick={() => setLink(link === undefined ? '' : undefined)}>Bild aus dem Netz</Button>
       </div>
+      {link !== undefined && (
+        <form className="linkform" onSubmit={async (e) => { e.preventDefault(); await act(async () => { const r = await api.imageLink(item.id, link); setLink(undefined); return r; }); }}>
+          <div className="search"><Link2 /><input type="url" placeholder="Link zum Bild oder zum Artikel" aria-label="Link zum Bild oder zum Artikel" value={link} onChange={(e) => setLink(e.target.value)} /></div>
+          <Button type="submit" disabled={busy || !link.trim()}>{busy ? 'Lädt' : 'Holen'}</Button>
+        </form>
+      )}
+      {link !== undefined && <a className="btn btn-quiet self-start" href={search} target="_blank" rel="noreferrer"><Search />Im Netz danach suchen</a>}
     </div>
   );
 }
@@ -143,10 +154,10 @@ function ItemView({ item }: { item: Item }) {
   const wardrobe = pieces(data.items), map = itemMap(data.items);
   const slot = TYPES[item.attrs.type].slot;
   const partners = useMemo(() => {
-    const me = toPiece(item), ctx = { styles: data.settings.styles, taste: taste(data.ratings) };
+    const self = toPiece(item), ctx = me(data);
     // Two of every kind, so the strip shows combinations and not eight trousers
-    return SLOTS.filter((s) => s.id !== slot && s.id !== 'extra').flatMap((s) => rankPartners(wardrobe, [me], s.id, ctx).filter((r) => r.score >= 60).slice(0, 2)).sort((a, b) => b.score - a.score).slice(0, 8);
-  }, [item.attrs, wardrobe, data.ratings]);
+    return SLOTS.filter((s) => s.id !== slot && s.id !== 'extra').flatMap((s) => rankPartners(wardrobe, [self], s.id, ctx).filter((r) => r.score >= 60).slice(0, 2)).sort((a, b) => b.score - a.score).slice(0, 8);
+  }, [item.attrs, wardrobe, meKey(data)]);
   const setStatus = async (status: 'active' | 'archived') => {
     await flush();
     const r = await attempt(() => api.patchItem(item.id, { status }));

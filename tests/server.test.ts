@@ -6,11 +6,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
 import sharp from 'sharp';
-import type { Item, State } from '../src/shared.ts';
+import { blurred, type Item, type State } from '../src/shared.ts';
 
 // A stand-in for the cloud AI that records what it is asked
 const asked: { url: string; auth?: string; body: any }[] = [];
-let aiMode: 'ok' | 'broke' | 'opaque' = 'ok';
+let aiMode: 'ok' | 'broke' | 'opaque' | 'busy' = 'ok';
+let atOnce = 0, peak = 0;
 const ai = createServer((req, res) => {
   let raw = '';
   req.on('data', (c) => (raw += c)).on('end', async () => {
@@ -18,6 +19,10 @@ const ai = createServer((req, res) => {
     asked.push({ url: req.url!, auth: req.headers.authorization, body });
     const send = (code: number, v: unknown) => res.writeHead(code, { 'content-type': 'application/json' }).end(JSON.stringify(v));
     if (aiMode === 'broke') return send(402, { error: 'no credits' });
+    if (aiMode === 'busy') { aiMode = 'ok'; return send(429, { error: 'slow down' }); }
+    peak = Math.max(peak, ++atOnce);
+    await new Promise((ok) => setTimeout(ok, 25));
+    atOnce--;
     if (req.url!.includes('banana')) {
       if (aiMode === 'opaque' && body.generationConfig.imageConfig.background) return send(400, { error: 'Unknown name background' });
       const img = await sharp({ create: { width: 200, height: 260, channels: 4, background: aiMode === 'opaque' ? '#ffffff' : '#0000' } })
@@ -28,6 +33,7 @@ const ai = createServer((req, res) => {
   });
 });
 await new Promise<void>((ok) => ai.listen(0, '127.0.0.1', ok));
+process.env.ZWIRN_AI_PAUSE = '0.01';
 process.env.ZWIRN_AI_BASE = `http://127.0.0.1:${(ai.address() as AddressInfo).port}/v1beta`;
 
 const { buildApp } = await import('../src/server/app.ts');
@@ -170,23 +176,58 @@ test('with a key the AI refines the entry, and its failure is no disaster', asyn
   aiMode = 'ok';
 });
 
-test('a front view is offered for comparison, not forced', async () => {
+test('a new front view shows at once, the old pictures stay', async () => {
   const [it] = await settle(b);
   const before = cuts;
   assert.equal((await b.req('POST', `/api/items/${it.id}/studio`)).body.studioRunning, true);
   let now = (await settle(b)).find((x) => x.id === it.id)!;
-  assert.equal(now.images.use, 'cutout');
-  assert.ok(now.images.studio);
+  assert.equal(now.images.use, 'studio');
+  assert.ok(now.images.studio && now.images.cutout && now.images.original);
+  assert.match(asked.at(-1)!.body.contents[0].parts[1].text, new RegExp(now.attrs.name));
   assert.equal(cuts, before, 'transparent results need no local cut-out');
   assert.equal(asked.at(-1)!.body.generationConfig.imageConfig.background, 'TRANSPARENT');
-  now = (await b.req('POST', `/api/items/${it.id}/use`, { use: 'studio' })).body;
-  assert.equal(now.images.use, 'studio');
+  now = (await b.req('POST', `/api/items/${it.id}/use`, { use: 'cutout' })).body;
+  assert.equal(now.images.use, 'cutout');
   aiMode = 'opaque';
   await b.req('POST', `/api/items/${it.id}/studio`);
   await settle(b);
   assert.equal(cuts, before + 1, 'white backgrounds are cut out here');
   aiMode = 'ok';
   assert.equal((await a.req('POST', `/api/items/${(await settle(a))[0].id}/studio`)).status, 422, 'no key, no front view');
+});
+
+test('soft pictures are renewed in one go, and an empty account stops the batch', async () => {
+  await b.upload('/api/items', [photo, photo, photo, photo, photo]);
+  const fresh = (await settle(b)).filter((i) => !i.images.studio), ids = fresh.map((i) => i.id);
+  assert.ok(ids.length >= 5 && fresh.every((i) => i.images.px === 500 && blurred(i.images)));
+  aiMode = 'busy';
+  peak = 0;
+  const started = (await b.req('POST', '/api/studio', { ids: [...ids.slice(0, 4), 'fremd'] })).body as Item[];
+  assert.equal(started.filter((i) => i.studioRunning).length, 4);
+  let now = await settle(b);
+  assert.ok(ids.slice(0, 4).every((id) => { const i = now.find((x) => x.id === id)!; return i.images.use === 'studio' && !i.problem && !blurred(i.images); }), 'a short "too many requests" is waited out');
+  assert.ok(peak > 1 && peak <= 3, `${peak} at once`);
+  aiMode = 'broke';
+  const before = asked.length;
+  await b.req('POST', '/api/studio', { ids: ids.concat(ids.slice(0, 4)) });
+  now = await settle(b);
+  assert.ok(asked.length - before <= 3 && now.some((i) => i.problem?.includes('Guthaben')));
+  assert.equal(now.find((i) => i.id === ids[0])!.images.use, 'studio', 'a failure leaves the picture alone');
+  aiMode = 'ok';
+  assert.equal((await a.req('POST', '/api/studio', { ids: [] })).status, 422);
+  db.run("UPDATE items SET images = json_remove(images, '$.px') WHERE id = ?", ids[0]);
+  await store.measure();
+  assert.equal((await settle(b)).find((i) => i.id === ids[0])!.images.px, 500);
+  for (const id of ids.slice(-5)) await b.req('DELETE', `/api/items/${id}`);
+});
+
+test('preferences are checked and kept', async () => {
+  const s = (await a.req('PATCH', '/api/settings', { feel: 99, inside: false, noIron: true, prefs: { hemd: 'selten', quatsch: 'gern', polo: 'sehr' } })).body;
+  assert.deepEqual([s.feel, s.inside, s.noIron, s.prefs], [8, false, true, { hemd: 'selten' }]);
+  assert.deepEqual((await a.req('PATCH', '/api/settings', { prefs: {}, feel: 0, inside: true, noIron: false })).body.prefs, {});
+  const [it] = await settle(a);
+  assert.equal((await a.req('PATCH', `/api/items/${it.id}`, { attrs: { iron: true } })).body.attrs.iron, true);
+  assert.equal((await a.req('PATCH', `/api/items/${it.id}`, { attrs: { iron: null } })).body.attrs.iron, undefined);
 });
 
 test('outfits, ratings, wears and trips are stored and cleaned up', async () => {

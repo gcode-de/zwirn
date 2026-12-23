@@ -2,10 +2,10 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { colorName, SWATCHES } from '../src/style/color.ts';
 import { coverage, findGaps, pickGaps, tryIdeas } from '../src/style/gaps.ts';
-import { diverse, generate, GOOD, learnTaste, rankPartners } from '../src/style/outfits.ts';
+import { addAccessories, coatFor, diverse, generate, GOOD, learnTaste, rankPartners } from '../src/style/outfits.ts';
 import { scoreOutfit, warmthNeed, type Context } from '../src/style/score.ts';
 import { readFileSync } from 'node:fs';
-import { info, TYPE_IDS } from '../src/style/catalog.ts';
+import { info, TYPE_IDS, warmthOf } from '../src/style/catalog.ts';
 import { planTrip, type Trip } from '../src/style/trip.ts';
 import { byId, wardrobe } from './wardrobe.ts';
 
@@ -90,7 +90,7 @@ test('gaps point at what is really missing', () => {
   assert.ok(!findGaps(wardrobe, base).some((g) => g.piece.type === 'sneaker'), 'owned pieces are not suggested');
 });
 
-const trip: Trip = { days: 5, tMin: 12, tMax: 20, rain: false, activities: { alltag: 5 }, laundry: false, luggage: 'leicht', styles: [...styles] };
+const trip: Trip = { days: 5, tMin: 12, tMax: 20, rain: false, activities: { alltag: 5 }, laundry: false, luggage: 'leicht', base: { styles: [...styles] } };
 
 test('a trip dresses every event from the bag', () => {
   const p = planTrip(wardrobe, { ...trip, activities: { alltag: 5, ausgehen: 2 } });
@@ -139,8 +139,8 @@ test('the local model knows every type', () => {
 });
 
 test('shortcuts for speed never change a result', () => {
-  for (const rain of [false, true]) for (const [tMin, tMax] of [[-3, 2], [8, 15], [20, 29]]) {
-    const ctx: Context = { occasion: 'alltag', tMin, tMax, rain, styles: [...styles], taste: learnTaste([{ ids: [wardrobe[0].id, wardrobe[5].id], value: 1 }]) };
+  for (const rain of [false, true]) for (const extra of [{}, { inside: true, feel: 4, noIron: true, prefs: { jeans: 'gern', chino: 'selten' } } as const]) for (const [tMin, tMax] of [[-3, 2], [8, 15], [20, 29]]) {
+    const ctx: Context = { occasion: 'alltag', tMin, tMax, rain, styles: [...styles], taste: learnTaste([{ ids: [wardrobe[0].id, wardrobe[5].id], value: 1 }]), ...extra };
     const all = generate(wardrobe, { ctx }), good = generate(wardrobe, { ctx, minScore: GOOD });
     const key = (o: { pieces: { id: string }[]; score: number }) => `${o.score} ${o.pieces.map((p) => p.id).join()}`;
     assert.deepEqual(good.map(key), all.filter((o) => o.score >= GOOD).map(key));
@@ -148,4 +148,44 @@ test('shortcuts for speed never change a result', () => {
   }
   const base = { styles: [...styles] }, now = coverage(wardrobe, base);
   assert.deepEqual(pickGaps([0, 1, 2].flatMap((part) => tryIdeas(wardrobe, base, now, part, 3)), 8), findGaps(wardrobe, base));
+});
+
+const at = (ctx: Context) => generate(wardrobe, { ctx: { styles: [...styles], inside: true, ...ctx }, minScore: 40 });
+const typesOf = (o: { pieces: { type: string }[] }) => o.pieces.map((p) => p.type);
+
+test('indoors the outfit suits the room and the coat comes on top', () => {
+  const ctx: Context = { occasion: 'alltag', tMin: -2, tMax: 3, inside: true, styles: [...styles] };
+  const top = at(ctx).slice(0, 200);
+  assert.ok(top.length && top.every((o) => !typesOf(o).includes('winterjacke')));
+  const dressed = addAccessories(top[0], wardrobe, ctx);
+  assert.ok(typesOf(dressed).includes('winterjacke'));
+  assert.equal(coatFor(top[0].pieces, wardrobe.filter((p) => p.type !== 'winterjacke'), ctx).lacks, 'warm');
+  assert.equal(coatFor(top[0].pieces, wardrobe, { ...ctx, tMin: 19, tMax: 27 }).coat, undefined);
+  // Nobody wears shorts in winter because the room is warm
+  assert.ok(top.every((o) => !typesOf(o).includes('shorts')));
+});
+
+test('who never feels cold gets lighter outfits', () => {
+  const warmth = (feel: number) => { const l = at({ occasion: 'alltag', tMin: 0, tMax: 5, feel }).slice(0, 100); return l.reduce((a, o) => a + o.pieces.filter((p) => ['top', 'mid', 'jacket'].includes(info(p).slot)).reduce((b, p) => b + warmthOf(p), 0), 0) / l.length; };
+  assert.ok(warmth(7) < warmth(-4) - 0.5, `${warmth(7)} against ${warmth(-4)}`);
+});
+
+test('collars and vests stay away from hoodies', () => {
+  const vest = { ...byId('winterjacke')[0], id: 'weste', type: 'steppweste' as const };
+  for (const tMax of [3, 14]) for (const inside of [true, false]) for (const o of generate([...wardrobe, vest], { ctx: { occasion: 'alltag', tMin: tMax - 6, tMax, inside }, minScore: 40 })) {
+    const t = typesOf(o);
+    assert.ok(!(t.includes('hoodie') && (t.includes('hemd') || t.includes('steppweste'))), t.join());
+  }
+});
+
+test('preferences reach every suggestion', () => {
+  const day: Context = { occasion: 'arbeit', tMin: 8, tMax: 15 };
+  const share = (ctx: Context) => at({ ...day, ...ctx }).slice(0, 60).filter((o) => typesOf(o).includes('hemd')).length;
+  assert.ok(share({}) > 5 && share({ noIron: true }) < share({}) / 3);
+  assert.equal(at({ ...day, prefs: { hemd: 'nie' } }).filter((o) => typesOf(o).includes('hemd')).length, 0);
+  const free = wardrobe.map((p) => (p.type === 'hemd' ? { ...p, iron: false } : p));
+  assert.ok(generate(free, { ctx: { ...day, inside: true, noIron: true } })[0].score >= at(day)[0].score);
+  assert.ok(findGaps(wardrobe, { styles: [...styles], noIron: true }).every((g) => g.piece.type !== 'hemd'));
+  // The user can still insist
+  assert.ok(generate(wardrobe, { ctx: { ...day, prefs: { hemd: 'nie' } }, fixed: ['hemd-hellblau'] }).length > 0);
 });

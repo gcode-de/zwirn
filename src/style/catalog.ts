@@ -1,6 +1,7 @@
 // The vocabulary shared by recognition, scoring, gap analysis and packing.
 
-export type Slot = 'top' | 'mid' | 'jacket' | 'bottom' | 'shoes' | 'glasses' | 'extra';
+/** `jacket` is a layer you keep on indoors, `coat` hangs on the hook */
+export type Slot = 'top' | 'mid' | 'jacket' | 'coat' | 'bottom' | 'shoes' | 'glasses' | 'extra';
 export type StyleTag = 'casual' | 'smart' | 'business' | 'sport';
 export type Pattern = 'uni' | 'gestreift' | 'kariert' | 'print' | 'gemustert' | 'meliert';
 export type Fit = 'schmal' | 'normal' | 'weit';
@@ -42,13 +43,14 @@ export const TYPES = {
   overshirt: t('Overshirt', 'Overshirts', 'jacket', 2.5, 2.2, ['casual', 'smart'], 76, 2.2, 8),
   jeansjacke: t('Jeansjacke', 'Jeansjacken', 'jacket', 2, 2.4, ['casual'], 66, 3, 20),
   sakko: t('Sakko', 'Sakkos', 'jacket', 4, 2.2, ['smart', 'business'], 76, 3, 10),
-  lederjacke: t('Lederjacke', 'Lederjacken', 'jacket', 2.5, 3, ['casual', 'smart'], 66, 4, 30),
-  bomberjacke: t('Bomberjacke', 'Bomberjacken', 'jacket', 2, 3, ['casual'], 66, 3, 20),
-  uebergangsjacke: t('Übergangsjacke', 'Übergangsjacken', 'jacket', 2.4, 3, ['casual', 'smart'], 72, 2.5, 20),
-  regenjacke: t('Regenjacke', 'Regenjacken', 'jacket', 1.8, 2, ['casual', 'sport'], 74, 1.8, 20, true),
+  fleecejacke: t('Fleecejacke', 'Fleecejacken', 'jacket', 1.7, 2.6, ['casual', 'sport'], 72, 2.5, 6),
+  lederjacke: t('Lederjacke', 'Lederjacken', 'coat', 2.5, 3, ['casual', 'smart'], 66, 4, 30),
+  bomberjacke: t('Bomberjacke', 'Bomberjacken', 'coat', 2, 3, ['casual'], 66, 3, 20),
+  uebergangsjacke: t('Übergangsjacke', 'Übergangsjacken', 'coat', 2.4, 3, ['casual', 'smart'], 72, 2.5, 20),
+  regenjacke: t('Regenjacke', 'Regenjacken', 'coat', 1.8, 2, ['casual', 'sport'], 74, 1.8, 20, true),
   steppweste: t('Weste', 'Westen', 'jacket', 2.2, 2.6, ['casual', 'smart'], 66, 2, 20),
-  winterjacke: t('Winterjacke', 'Winterjacken', 'jacket', 2, 6.5, ['casual', 'sport'], 80, 7, 40, true),
-  mantel: t('Mantel', 'Mäntel', 'jacket', 3.8, 5.2, ['smart', 'business'], 100, 6, 40),
+  winterjacke: t('Winterjacke', 'Winterjacken', 'coat', 2, 6.5, ['casual', 'sport'], 80, 7, 40, true),
+  mantel: t('Mantel', 'Mäntel', 'coat', 3.8, 5.2, ['smart', 'business'], 100, 6, 40),
   jeans: t('Jeans', 'Jeans', 'bottom', 2.3, 3, ['casual', 'smart'], 104, 3, 4),
   chino: t('Chino', 'Chinos', 'bottom', 3, 2.6, ['casual', 'smart', 'business'], 104, 2.4, 3),
   stoffhose: t('Stoffhose', 'Stoffhosen', 'bottom', 4, 2.4, ['smart', 'business'], 104, 2.2, 3),
@@ -79,7 +81,8 @@ export const TYPE_IDS = Object.keys(TYPES) as TypeId[];
 export const isTypeId = (v: unknown): v is TypeId => typeof v === 'string' && Object.hasOwn(TYPES, v);
 
 export const SLOTS: { id: Slot; label: string }[] = [
-  { id: 'jacket', label: 'Jacken' },
+  { id: 'coat', label: 'Jacken' },
+  { id: 'jacket', label: 'Sakkos & Overshirts' },
   { id: 'mid', label: 'Pullover' },
   { id: 'top', label: 'Oberteile' },
   { id: 'bottom', label: 'Hosen' },
@@ -108,9 +111,13 @@ export interface Piece {
   formality?: number;
   warmth?: number;
   rain?: boolean;
+  /** Needs ironing. Shirts do unless told otherwise */
+  iron?: boolean;
+  favorite?: boolean;
 }
 
 export const info = (p: { type: TypeId }): TypeInfo => TYPES[p.type];
 export const formalityOf = (p: Piece) => p.formality ?? TYPES[p.type].formality;
 export const warmthOf = (p: Piece) => p.warmth ?? TYPES[p.type].warmth;
+export const needsIron = (p: Piece) => p.iron ?? (p.type === 'hemd' || p.type === 'kurzarmhemd');
 export const rainproof = (p: Piece) => p.rain ?? info(p).rain ?? false;

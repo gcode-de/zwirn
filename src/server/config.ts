@@ -24,6 +24,8 @@ export const config = {
     /** Google's request format. Works with OpenCode Console and, with another base, with Google directly. */
     base: env.ZWIRN_AI_BASE ?? 'https://opencode.ai/inference/google/v1beta',
     visionModel: env.ZWIRN_AI_VISION_MODEL ?? 'gemini-3.8-flash',
+    /** Seconds to wait after "too many requests" */
+    pause: Number(env.ZWIRN_AI_PAUSE ?? 12),
     imageModel: env.ZWIRN_AI_IMAGE_MODEL ?? 'gemini-nano-banana-3',
   },
 };

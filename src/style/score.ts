@@ -1,5 +1,5 @@
 // Scores an outfit from 0 to 100 and says why, in words a person would use.
-import { formalityOf, info, rainproof, warmthOf, type Piece, type StyleTag, type TypeId } from './catalog.ts';
+import { formalityOf, info, needsIron, rainproof, warmthOf, type Piece, type StyleTag, type TypeId } from './catalog.ts';
 import { colorDistance, colorName, hueDistance, isNeutral, lch, type ColorName } from './color.ts';
 
 export interface Reason { good: boolean; text: string; weight: number }
@@ -35,7 +35,20 @@ export interface Context {
   styles?: StyleTag[];
   /** Learned from thumbs up and down, key from pairKey(), roughly -1 to 1 */
   taste?: ReadonlyMap<string, number>;
+  /** Degrees the wearer feels warmer than most, negative when easily cold */
+  feel?: number;
+  /** Most of the day is spent indoors: dress for the room, the coat comes on top */
+  inside?: boolean;
+  prefs?: Prefs;
+  /** Rather nothing that needs ironing */
+  noIron?: boolean;
 }
+export type Pref = 'nie' | 'selten' | 'gern';
+export type Prefs = Partial<Record<TypeId, Pref>>;
+
+const ROOM = 20.5;
+const OUTDOORS: OccasionId[] = ['sport', 'strand', 'wandern'];
+export const isInside = (ctx: Context) => !!ctx.inside && !OUTDOORS.includes(ctx.occasion ?? 'alltag');
 
 export const pairKey = (a: string, b: string) => (a < b ? `${a}|${b}` : `${b}|${a}`);
 
@@ -151,7 +164,8 @@ const RULES: Rule[] = [
   [['mantel'], ['sneaker'], 0.2],
   [['mantel'], ['boots', 'schnuerschuhe'], 0.4],
   [['winterjacke'], ['shorts', 'jeansshorts', 'sportshorts', 'badehose', 'sandalen'], -1.5, 'Winterjacke und Sommerteile schließen sich aus'],
-  [['steppweste'], ['hemd', 'pullover', 'longsleeve', 'hoodie'], 0.3],
+  [['steppweste'], ['hemd', 'pullover', 'longsleeve'], 0.3],
+  [['steppweste'], ['hoodie', 'sweatshirt'], -1.1, 'Weste und Hoodie passen nicht zusammen'],
   [['steppweste'], ['tshirt', 'tanktop'], -0.2, 'Unter der Weste fehlen lange Ärmel'],
   [['hemd'], ['chino'], 0.5, 'Hemd und Chino sind verlässlich Smart Casual'],
   [['hemd'], ['stoffhose'], 0.5],
@@ -160,7 +174,12 @@ const RULES: Rule[] = [
   [['hemd'], ['jogginghose', 'sportshorts', 'badehose'], -1, 'Hemd und Sporthose passen nicht zusammen'],
   [['hemd'], ['laufschuhe', 'wanderschuhe', 'sandalen'], -0.6, 'Zum Hemd wirken die Schuhe zu sportlich'],
   [['hemd'], ['pullover', 'cardigan'], 0.45, 'Hemdkragen unterm Strick gibt Struktur'],
-  [['hemd', 'polo', 'kurzarmhemd'], ['hoodie', 'sweatshirt'], -0.45, 'Kragen unter dem Sweater wirkt gestopft'],
+  [['hemd', 'polo', 'kurzarmhemd'], ['hoodie', 'sweatshirt'], -1.1, 'Hemdkragen und sportlicher Sweater passen nicht zusammen'],
+  [['fleecejacke'], ['tshirt', 'longsleeve'], 0.35, 'Fleece über dem Shirt ist unkompliziert warm'],
+  [['fleecejacke'], ['hemd', 'kurzarmhemd', 'polo'], -0.4, 'Fleece über dem Kragen wirkt zufällig'],
+  [['fleecejacke'], ['hoodie', 'sweatshirt', 'pullover', 'cardigan'], -0.6, 'Fleece über Strick oder Sweater trägt zu dick auf'],
+  [['fleecejacke'], ['stoffhose', 'schnuerschuhe', 'loafer'], -0.7, 'Fleece ist dafür zu sportlich'],
+  [['fleecejacke'], ['jeans', 'jogginghose', 'boots', 'wanderschuhe'], 0.3],
   [['polo'], ['chino', 'shorts'], 0.45, 'Polo und Chino spielen in derselben Liga'],
   [['polo'], ['jogginghose'], -0.4],
   [['polo'], ['pullover', 'cardigan'], -0.1],
@@ -207,6 +226,9 @@ for (const [as, bs, score, text] of RULES) for (const a of as) for (const b of b
 function pairWeight(a: Piece, b: Piece): number {
   const s = new Set([info(a).slot, info(b).slot]);
   if (s.has('glasses') || s.has('extra')) return 0.15;
+  // Either one alone is the outer layer; together the coat is only on outdoors
+  if (s.has('coat') && s.has('jacket')) return 0.4;
+  if (s.has('coat')) return s.has('bottom') ? 0.85 : s.has('shoes') ? 0.3 : 0.8;
   if (s.has('top') && s.has('bottom')) return 1;
   if (s.has('mid') && s.has('bottom')) return 1;
   if (s.has('bottom') && s.has('shoes')) return 0.8;
@@ -284,28 +306,50 @@ function interpolate(t: number): number {
 
 const range = (ctx: Context): [number, number] => {
   const tMax = ctx.tMax ?? ctx.tMin!;
-  return [Math.min(ctx.tMin ?? tMax, tMax), tMax];
+  const feel = ctx.feel ?? 0;
+  return [Math.min(ctx.tMin ?? tMax, tMax) + feel, tMax + feel];
 };
 type Add = (d: number, text?: string | false) => void;
 
+/** Indoors the room decides how much to wear. The coat only has to do its job on the way. */
+function room(core: number, worn: number, total: number, ctx: Context, tMin: number, tMax: number, explain: boolean, add: Add) {
+  const need = warmthNeed(Math.max(ROOM + (ctx.feel ?? 0), tMax));
+  const missing = need - worn, excess = core - need, thick = worn - need;
+  // On hot days no room is cool enough for a second layer
+  const slack = Math.min(1, Math.max(0.3, 1 - (tMax - 21) / 8));
+  if (missing > 1.4) add(-0.4 * (missing - 0.9), 'Drinnen könnte das etwas frisch werden');
+  if (excess > 2.3 * slack) add(-0.45 * (excess - 1.6 * slack), slack < 1 ? 'Darin wird dir zu warm' : 'Drinnen wird dir darin zu warm');
+  else if (thick > 3 * slack) add(-0.4 * (thick - 2.3 * slack), slack < 1 ? 'Eine Schicht weniger reicht bei der Wärme' : 'Für drinnen sind das zu viele Schichten');
+  if (missing <= 1.4 && excess <= 2.3 * slack && thick <= 3 * slack) add(0.2, explain && 'Passt für drinnen');
+  if (total > worn) {
+    const cold = warmthNeed(tMin + (tMax - tMin) / 3) - total;
+    if (cold > 2) add(-0.2 * (cold - 1.2), 'Für draußen ist die Jacke zu dünn');
+    else if (cold < -2.5) add(0.2 * (cold + 1.7), 'Für draußen ist die Jacke zu dick');
+  }
+}
+
 /** How warm the layers of the upper body are for the day. */
 function layers(pieces: Piece[], ctx: Context, tMin: number, tMax: number, explain: boolean, add: Add) {
-  let core = 0, total = 0;
+  let core = 0, total = 0, over = 0;
   for (const p of pieces) {
     const s = info(p).slot;
     if (s === 'top' || s === 'mid') core += warmthOf(p);
-    if (s === 'top' || s === 'mid' || s === 'jacket' || (s === 'extra' && p.type !== 'cap')) total += warmthOf(p);
+    if (s === 'top' || s === 'mid' || s === 'jacket' || s === 'coat' || (s === 'extra' && p.type !== 'cap')) total += warmthOf(p);
+    if (s === 'jacket') over += warmthOf(p);
   }
+  if (isInside(ctx)) return room(core, core + over, total, ctx, tMin, tMax, explain, add);
+  // Reasons name the real temperature, not the felt one
+  const real = (t: number) => Math.round(t - (ctx.feel ?? 0));
   // You leave the house near the low and can take the jacket off at the high.
   // Mornings count less than the day itself, so the low is softened by a third.
   const cold = tMin + (tMax - tMin) / 3;
   // Moving around warms you up
   const need = warmthNeed(cold) - (ctx.occasion === 'sport' || ctx.occasion === 'wandern' ? 1.5 : 0);
-  const missing = need - total, excess = core - warmthNeed(tMax), over = total - need;
-  if (missing > 1.1) add(-0.45 * (missing - 0.5), explain && `Bei ${Math.round(tMin)}° zu dünn`);
-  if (excess > 1.4) add(-0.45 * (excess - 0.6), explain && `Bei ${Math.round(tMax)}° zu warm`);
-  if (over > 1.6) add(-0.4 * (over - 0.9), explain && `Für ${Math.round(tMin)} bis ${Math.round(tMax)}° zu dick eingepackt`);
-  if (missing <= 1.1 && excess <= 1.4 && over <= 1.6) add(0.2, explain && (tMin === tMax ? `Passt für ${Math.round(tMax)}°` : `Passt für ${Math.round(tMin)} bis ${Math.round(tMax)}°`));
+  const missing = need - total, excess = core - warmthNeed(tMax), thick = total - need;
+  if (missing > 1.1) add(-0.45 * (missing - 0.5), explain && `Bei ${real(tMin)}° zu dünn`);
+  if (excess > 1.4) add(-0.45 * (excess - 0.6), explain && `Bei ${real(tMax)}° zu warm`);
+  if (thick > 1.6) add(-0.4 * (thick - 0.9), explain && `Für ${real(tMin)} bis ${real(tMax)}° zu dick eingepackt`);
+  if (missing <= 1.1 && excess <= 1.4 && thick <= 1.6) add(0.2, explain && (tMin === tMax ? `Passt für ${real(tMax)}°` : `Passt für ${real(tMin)} bis ${real(tMax)}°`));
 
   if (tMax >= 8 && total - core > 4 && warmthNeed(tMax) - core > 2.4) add(-0.35, 'Ohne die dicke Jacke wird es sofort zu frisch');
 
@@ -323,10 +367,13 @@ function weather(pieces: Piece[], ctx: Context, explain: boolean, add: Add) {
   const [tMin, tMax] = range(ctx);
   layers(pieces, ctx, tMin, tMax, explain, add);
   const shoes = pieces.find((p) => info(p).slot === 'shoes');
-  legs(pieces.find((p) => info(p).slot === 'bottom'), shoes, tMax, add);
+  // Nobody wears shorts in winter because the room is warm
+  legs(pieces.find((p) => info(p).slot === 'bottom'), shoes, tMax - Math.max(0, (ctx.feel ?? 0) - 4), add);
   if (ctx.rain) {
-    const outer = pieces.find((p) => info(p).slot === 'jacket');
-    if (outer && rainproof(outer)) add(0.5, 'Die Jacke hält Regen ab');
+    const outer = pieces.find((p) => info(p).slot === 'coat') ?? pieces.find((p) => info(p).slot === 'jacket');
+    // Without a coat it is still to be chosen
+    if (isInside(ctx) && (!outer || info(outer).slot === 'jacket')) { /* nothing to say */ }
+    else if (outer && rainproof(outer)) add(0.5, 'Die Jacke hält Regen ab');
     else add(-0.7, outer ? 'Die Jacke hält keinen Regen ab' : 'Bei Regen fehlt eine Jacke');
     if (shoes && ['Wildleder', 'Canvas'].includes(shoes.material)) add(-0.4, explain && `${shoes.material} verträgt keinen Regen`);
     if (shoes?.type === 'sandalen') add(-0.6, 'Sandalen bei Regen werden nass');
@@ -341,10 +388,10 @@ export interface Scored { score: number; reasons: Reason[] }
 const curve = (x: number) => Math.round(100 / (1 + Math.exp(-(x - 0.5) * 1.25)));
 
 const accessory = (p: Piece) => info(p).slot === 'glasses' || info(p).slot === 'extra';
-const upperBody = (p: Piece) => info(p).slot === 'top' || info(p).slot === 'mid' || info(p).slot === 'jacket';
+const upperBody = (p: Piece) => info(p).slot === 'top' || info(p).slot === 'mid' || info(p).slot === 'jacket' || info(p).slot === 'coat';
 
 /** The most an outfit can still gain once its pairs are rated: the sum of all bonuses below. */
-const BONUS = 1.37, BONUS_RAIN = 1.87;
+const BONUS = 1.57, BONUS_RAIN = 2.07;
 
 /** Rates without reasons, which take most of the time. Gives up with 0 as soon as `min` is out of reach. */
 export const quickScore = (pieces: Piece[], ctx: Context, pair: PairFn, min = 0): number => rate(pieces, ctx, pair, false, min).score;
@@ -376,7 +423,7 @@ export function ceiling(pieces: Piece[], half: 'upper' | 'lower', ctx: Context, 
     const [tMin, tMax] = range(ctx);
     const add = (d: number) => { if (d < 0) sum += d; };
     if (half === 'upper') layers(pieces, ctx, tMin, tMax, false, add);
-    else legs(pieces[0], pieces[1], tMax, add);
+    else legs(pieces[0], pieces[1], tMax - Math.max(0, (ctx.feel ?? 0) - 4), add);
   }
   return curve(sum + 1e-9);
 }
@@ -469,6 +516,16 @@ function rate(pieces: Piece[], ctx: Context, pair: PairFn, explain: boolean, min
   }
 
   weather(pieces, ctx, explain, add);
+
+  // What the wearer likes and avoids
+  let liked: Piece | undefined;
+  for (const p of main) {
+    const pref = ctx.prefs?.[p.type];
+    if (pref === 'selten' || pref === 'nie') add(-0.7, explain && `${info(p).plural} trägst du lieber selten`);
+    else if (pref === 'gern' || p.favorite) liked ??= p;
+    if (ctx.noIron && needsIron(p)) add(-0.7, explain && `${info(p).label} muss erst gebügelt werden`);
+  }
+  if (liked) add(0.2, explain && (liked.favorite ? 'Ein Lieblingsteil ist dabei' : `${info(liked).plural} trägst du gern`));
 
   if (ctx.styles?.length) {
     const off = main.filter((p) => !info(p).styles.some((s) => ctx.styles!.includes(s)));

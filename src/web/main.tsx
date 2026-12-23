@@ -9,6 +9,8 @@ import { Combine } from './screens/combine.tsx';
 import { Gaps } from './screens/gaps.tsx';
 import { ItemPage } from './screens/item.tsx';
 import { Outfits } from './screens/outfits.tsx';
+import { Pictures } from './screens/pictures.tsx';
+import { Preferences } from './screens/preferences.tsx';
 import { PasswordForm, Settings } from './screens/settings.tsx';
 import { Today } from './screens/today.tsx';
 import { TripPage, Trips } from './screens/trips.tsx';
@@ -22,18 +24,18 @@ const NAV = [
   { to: 'outfits', label: 'Outfits', icon: Bookmark },
   { to: 'luecken', label: 'Was fehlt', icon: ShoppingBag },
   { to: 'reisen', label: 'Reisen', icon: Luggage, bar: true, also: ['reise'] },
-  { to: 'einstellungen', label: 'Einstellungen', icon: Cog },
+  { to: 'einstellungen', label: 'Einstellungen', icon: Cog, also: ['vorlieben', 'bilder'] },
 ];
 
 function Shell() {
-  const route = useRoute();
+  const route = useRoute().split('?')[0];
   const [page, arg] = [route.split('/')[0], decodeURIComponent(route.split('/').slice(1).join('/'))];
   const { data } = useUi();
   const inbox = data!.items.filter((i) => i.status === 'review').length;
   const current = (n: (typeof NAV)[number]) => (n.to === page || n.also?.includes(page) ? 'page' : undefined);
   const screen = {
     heute: () => <Today />, schrank: () => <Closet />, teil: () => <ItemPage id={arg} />, aufnehmen: () => <Capture />, pruefen: () => <Review id={arg || undefined} />,
-    kombinieren: () => <Combine key={arg} start={arg ? arg.split('+') : []} />, outfits: () => <Outfits />, luecken: () => <Gaps />, reisen: () => <Trips />, reise: () => <TripPage key={arg} id={arg} />, einstellungen: () => <Settings />,
+    kombinieren: () => <Combine key={arg} start={arg ? arg.split('+') : []} />, outfits: () => <Outfits />, luecken: () => <Gaps />, reisen: () => <Trips />, reise: () => <TripPage key={arg} id={arg} />, einstellungen: () => <Settings />, vorlieben: () => <Preferences />, bilder: () => <Pictures />,
   }[page] ?? (() => <Today />);
   const sub = page === 'schrank' || page === 'luecken' ? [['schrank', 'Alle Teile'], ['luecken', 'Was fehlt']] : page === 'kombinieren' || page === 'outfits' ? [['kombinieren', 'Kombinieren'], ['outfits', 'Gespeichert']] : undefined;
   return (

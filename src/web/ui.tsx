@@ -41,6 +41,17 @@ export function Chips<T extends string>({ options, value, onChange, label, multi
   );
 }
 
+/** One of a few steps for a row in a list. */
+export function Segment<T extends string>({ label, note, value, options, onChange }: { label: string; note?: string; value: T; options: { id: T; label: string }[]; onChange: (v: T) => void }) {
+  const id = useId();
+  return (
+    <div className="segment-row">
+      <span id={id}>{label}{note && <small>{note}</small>}</span>
+      <div className="segment" role="group" aria-labelledby={id}>{options.map((o) => <button key={o.id} type="button" aria-pressed={value === o.id} onClick={() => onChange(o.id)}>{o.label}</button>)}</div>
+    </div>
+  );
+}
+
 export function Field({ label, hint, children }: { label: string; hint?: ReactNode; children: (id: string) => ReactNode }) {
   const id = useId();
   return <div className="field"><label htmlFor={id}>{label}</label>{children(id)}{hint && <p className="hint">{hint}</p>}</div>;

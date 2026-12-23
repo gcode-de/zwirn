@@ -1,6 +1,6 @@
 // Builds outfits from a wardrobe: enumerate, score, then pick a varied top list.
-import { info, warmthOf, type Piece, type Slot, type TypeId } from './catalog.ts';
-import { ceiling, OCCASIONS, pairScorer, quickScore, scoreOutfit, warmthNeed, type Context, type PairFn, type Reason } from './score.ts';
+import { info, rainproof, warmthOf, type Piece, type Slot, type TypeId } from './catalog.ts';
+import { ceiling, isInside, OCCASIONS, pairScorer, quickScore, scoreOutfit, warmthNeed, type Context, type PairFn, type Reason } from './score.ts';
 
 export interface Outfit { pieces: Piece[]; score: number; reasons: Reason[] }
 
@@ -11,19 +11,20 @@ export const outfitKey = (ids: string[]) => [...ids].sort().join('+');
 
 type BySlot = Record<Slot, Piece[]>;
 export function bySlot(pieces: Piece[]): BySlot {
-  const out: BySlot = { top: [], mid: [], jacket: [], bottom: [], shoes: [], glasses: [], extra: [] };
+  const out: BySlot = { top: [], mid: [], jacket: [], coat: [], bottom: [], shoes: [], glasses: [], extra: [] };
   for (const p of pieces) out[info(p).slot].push(p);
   return out;
 }
 
 const allowed = (p: Piece, ctx: Context) => {
   const o = ctx.occasion && OCCASIONS[ctx.occasion];
+  if (ctx.prefs?.[p.type] === 'nie') return false;
   return !o || !(o.avoid?.includes(p.type) || (o.types && !o.types.includes(p.type)));
 };
 
 // Knitwear and sweaters work alone; an open cardigan needs something underneath.
 const standsAlone = (t: TypeId) => t !== 'cardigan';
-const goesUnder = (top: TypeId, mid: TypeId) => top !== 'tanktop' && (mid === 'cardigan' ? top !== 'polo' && top !== 'kurzarmhemd' : top === 'hemd');
+const goesUnder = (top: TypeId, mid: TypeId) => top !== 'tanktop' && (mid === 'cardigan' ? top !== 'polo' && top !== 'kurzarmhemd' : top === 'hemd' && mid === 'pullover');
 
 export interface GenerateOptions {
   ctx?: Context;
@@ -55,8 +56,10 @@ export function uppers(wardrobe: Piece[], { ctx = {}, fixed = [], pair = pairSco
   const lockedSlots = new Set(core.filter((p) => must.has(p.id)).map((p) => info(p).slot));
 
   // Temperature decides which layers are worth trying at all
-  const tMax = ctx.tMax ?? ctx.tMin, tMin = ctx.tMin ?? ctx.tMax;
-  const needLow = tMin === undefined ? undefined : warmthNeed(tMin + ((tMax ?? tMin) - tMin) / 3);
+  const feel = ctx.feel ?? 0, inside = isInside(ctx);
+  const tMax = ctx.tMax === undefined && ctx.tMin === undefined ? undefined : (ctx.tMax ?? ctx.tMin!) + feel, tMin = tMax === undefined ? undefined : (ctx.tMin ?? ctx.tMax!) + feel;
+  // Indoors the rating itself sorts out what is too warm
+  const needLow = tMin === undefined || inside ? undefined : warmthNeed(tMin + ((tMax ?? tMin) - tMin) / 3);
   const wearable = (parts: Piece[]) => {
     if (needLow === undefined) return true;
     const w = parts.reduce((a, p) => a + warmthOf(p), 0);
@@ -65,7 +68,7 @@ export function uppers(wardrobe: Piece[], { ctx = {}, fixed = [], pair = pairSco
 
   const upper: Piece[][] = [];
   const push = (parts: Piece[]) => {
-    for (const slot of ['top', 'mid', 'jacket'] as const) if (lockedSlots.has(slot) && !parts.some((p) => info(p).slot === slot)) return;
+    for (const slot of ['top', 'mid', 'jacket', 'coat'] as const) if (lockedSlots.has(slot) && !parts.some((p) => info(p).slot === slot)) return;
     if (must.size || wearable(parts)) upper.push(parts);
   };
   const cores: Piece[][] = [];
@@ -74,9 +77,15 @@ export function uppers(wardrobe: Piece[], { ctx = {}, fixed = [], pair = pairSco
     if (standsAlone(mid.type)) cores.push([mid]);
     for (const top of pick('top')) if (goesUnder(top.type, mid.type) || (must.has(top.id) && must.has(mid.id))) cores.push([top, mid]);
   }
+  const coats = pick('coat'), lockedCoat = lockedSlots.has('coat');
   for (const c of cores) {
     push(c);
-    for (const j of pick('jacket')) push([...c, j]);
+    for (const j of pick('jacket')) {
+      push([...c, j]);
+      if (lockedCoat) for (const o of coats) push([...c, j, o]);
+    }
+    // Indoors the coat is chosen last, see `addAccessories`
+    if (!inside || lockedCoat) for (const o of coats) push([...c, o]);
   }
   // Keep big wardrobes fast: only the best upper halves meet trousers and shoes
   return upper.length <= stacks ? upper : upper
@@ -107,11 +116,36 @@ export function generate(wardrobe: Piece[], o: GenerateOptions = {}): Outfit[] {
   return out.sort((a, b) => b.score - a.score);
 }
 
-/** Adds sunglasses when it is warm and dry, and a fixed extra if asked for. */
+/** How much warmth the way outside still asks for, with what is already on. */
+const lacking = (pieces: Piece[], ctx: Context) => {
+  const tMax = ctx.tMax ?? ctx.tMin ?? 20, tMin = Math.min(ctx.tMin ?? tMax, tMax);
+  return warmthNeed(tMin + (tMax - tMin) / 3 + (ctx.feel ?? 0)) - pieces.reduce((a, p) => a + (['top', 'mid', 'jacket'].includes(info(p).slot) ? warmthOf(p) : 0), 0);
+};
+
+/** The coat to grab on the way out, and what even the best one lacks. */
+export function coatFor(pieces: Piece[], wardrobe: Piece[], ctx: Context): { coat?: Piece; lacks?: 'warm' | 'dicht' } {
+  if (!isInside(ctx) || ctx.occasion === 'zuhause' || (ctx.tMax ?? ctx.tMin) === undefined) return {};
+  const gap = lacking(pieces, ctx);
+  if (gap < 1.3 && !ctx.rain) return {};
+  const pair = pairScorer(ctx.taste);
+  const cost = (c: Piece) => {
+    const off = gap - warmthOf(c);
+    const look = pieces.reduce((a, p) => { const q = pair(c, p); return a + q.color * q.weight * 0.5 + q.rule * (q.rule < 0 ? 1.5 : 0.6); }, 0);
+    return (off > 0 ? off * 1.1 : -off * 0.7) - look + (ctx.rain && !rainproof(c) ? 2.5 : 0) + (ctx.prefs?.[c.type] === 'selten' ? 1.5 : 0) - (c.favorite ? 0.4 : 0);
+  };
+  const coat = wardrobe.filter((p) => info(p).slot === 'coat' && allowed(p, ctx)).map((c) => ({ c, v: cost(c) })).sort((a, b) => a.v - b.v)[0]?.c;
+  return { coat, lacks: gap - (coat ? warmthOf(coat) : 0) > 2.4 ? 'warm' : ctx.rain && !(coat && rainproof(coat)) ? 'dicht' : undefined };
+}
+
+/** Adds the coat for the way, sunglasses when it is warm and dry, and a fixed extra if asked for. */
 export function addAccessories(outfit: Outfit, wardrobe: Piece[], ctx: Context = {}, fixed: string[] = []): Outfit {
   const s = bySlot(wardrobe);
   const pair = pairScorer(ctx.taste);
   const pieces = [...outfit.pieces];
+  if (!pieces.some((p) => info(p).slot === 'coat')) {
+    const { coat } = coatFor(pieces, wardrobe, ctx);
+    if (coat) pieces.push(coat);
+  }
   const best = (list: Piece[]) => list.map((p) => ({ p, v: pieces.reduce((a, q) => a + pair(p, q).color + pair(p, q).rule, 0) })).sort((a, b) => b.v - a.v)[0]?.p;
   const locked = wardrobe.filter((p) => fixed.includes(p.id) && ['glasses', 'extra'].includes(info(p).slot));
   pieces.push(...locked);

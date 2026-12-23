@@ -58,13 +58,17 @@ export class VisionThread implements Pick<Vision, Method> {
 
 if (!isMainThread && workerData?.dir) {
   const vision = new Vision(workerData.dir, workerData.threads);
-  parentPort!.on('message', async ({ id, method, input }: Call) => {
-    const answer: Answer = { id };
-    try {
-      answer.value = await vision[method](Buffer.from(input));
-    } catch (e) {
-      answer.error = { message: (e as Error).message, memory: e instanceof MemoryError };
-    }
-    parentPort!.postMessage(answer);
+  // One picture at a time: each run needs gigabytes of memory
+  let queue = Promise.resolve();
+  parentPort!.on('message', ({ id, method, input }: Call) => {
+    queue = queue.then(async () => {
+      const answer: Answer = { id };
+      try {
+        answer.value = await vision[method](Buffer.from(input));
+      } catch (e) {
+        answer.error = { message: (e as Error).message, memory: e instanceof MemoryError };
+      }
+      parentPort!.postMessage(answer);
+    });
   });
 }
