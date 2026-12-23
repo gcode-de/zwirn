@@ -24,6 +24,18 @@ Tunnel, auf **beiden** Connectoren vor dem Catch-all:
     httpHostHeader: zwirn.samuelgesang.de
 ```
 
+Ist der LXC im Heimnetz erreichbar, darf wie beim AuftragsKompass nur Caddy an den Port. Dafür gibt es auf dem Host den Dienst `zwirn-access` mit `/etc/zwirn/access.nft` und die Ergänzung `/etc/containers/systemd/zwirn.container.d/10-local.conf`, die `install.sh` nicht anfasst:
+
+```ini
+[Unit]
+Requires=zwirn-access.service
+After=zwirn-access.service
+
+[Container]
+PublishPort=
+PublishPort=192.168.68.194:4180:4180
+```
+
 Kein `Cache-Control: no-store` in Caddy setzen: Die Bilder haben eindeutige Namen und dürfen im Browser bleiben. Hinter HTTPS wird das Anmelde-Cookie automatisch als `Secure` gesetzt.
 
 ## Updates
@@ -99,7 +111,7 @@ Damit geht auch der Weg über eine andere Bild-KI: dort das Bild erzeugen, dann 
 
 | Anzeichen | Ursache |
 | --- | --- |
-| „Fürs Freistellen fehlt Arbeitsspeicher“ | Dem LXC mehr RAM geben, 5 GB müssen frei sein |
+| „Fürs Freistellen fehlt Arbeitsspeicher“ | Dem LXC mehr RAM geben, bis 5 GB frei sind, dann `install.sh` noch einmal ausführen. Es passt das Limit des Containers an |
 | Foto hängt lange bei „Wird freigestellt“ | `podman logs zwirn`. Einige Sekunden pro Foto sind normal, sie laufen nacheinander |
 | Shop-Link geht nicht | Viele Shops blocken automatische Abrufe. Bild kopieren und in der App einfügen |
 | Passwort vergessen | `podman exec -it zwirn node src/server/add-user.ts samuel` setzt ein neues Einmalpasswort |
