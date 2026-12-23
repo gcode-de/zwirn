@@ -4,6 +4,7 @@ import { SLOTS, TYPES, type Piece, type Slot } from '../../style/catalog.ts';
 import { coatFor, diverse, generate, outfitKey, rankPartners } from '../../style/outfits.ts';
 import { scoreOutfit } from '../../style/score.ts';
 import { ConditionsBar, useConditions } from '../conditions.tsx';
+import { wearing } from '../trousers.tsx';
 import { Mat, Picture } from '../mat.tsx';
 import { go, itemMap, pieces, toast, useData } from '../state.ts';
 import { Button, Empty, Page, Reasons, Score, Tape } from '../ui.tsx';
@@ -17,7 +18,9 @@ export function Combine({ start }: { start: string[] }) {
   const c = useConditions();
   const wardrobe = pieces(data.items), map = itemMap(data.items);
   const slotOf = (id: string) => TYPES[map.get(id)!.attrs.type].slot;
-  const given = start.filter((id) => map.get(id)?.status === 'active');
+  const own = wearing(data)?.id;
+  // Nothing chosen yet: start from the trousers that are on anyway
+  const given = start.length ? start.filter((id) => map.get(id)?.status === 'active') : own ? [own] : [];
   const toPick = (ids: string[]): Pick => Object.fromEntries(ids.map((id) => [slotOf(id), id]));
 
   const withCoat = (parts: Piece[]) => { const { coat } = coatFor(parts, wardrobe, c.ctx); return coat && !parts.some((p) => TYPES[p.type].slot === 'coat') ? [...parts, coat] : parts; };

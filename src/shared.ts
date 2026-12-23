@@ -58,6 +58,8 @@ export interface Settings { styles: StyleTag[]; place?: { name: string; lat: num
   inside: boolean;
   noIron: boolean;
   prefs: Prefs;
+  /** The pair of trousers worn for several days in a row, and since when */
+  trousers?: { id: string; since: string };
   /** The wearer has looked at the preferences once */
   tuned?: boolean;
 }
@@ -135,6 +137,9 @@ export function patchSettings(old: Settings, patch: unknown): Settings {
   for (const k of ['autoDescribe', 'inside', 'noIron', 'tuned'] as const) if (typeof p[k] === 'boolean') s[k] = p[k];
   s.feel = num(p.feel, FEEL.min, FEEL.max) ?? s.feel;
   if (p.prefs && typeof p.prefs === 'object') s.prefs = Object.fromEntries(Object.entries(p.prefs).filter(([t, v]) => isTypeId(t) && has(PREFS, v)));
+  if (p.trousers === null) delete s.trousers;
+  const tr = p.trousers as Record<string, unknown> | undefined | null;
+  if (typeof tr?.id === 'string' && /^[\w-]{1,60}$/.test(tr.id) && typeof tr.since === 'string' && /^\d{4}-\d\d-\d\d$/.test(tr.since) && !Number.isNaN(Date.parse(tr.since))) s.trousers = { id: tr.id, since: tr.since };
   if (p.place === null) delete s.place;
   const pl = p.place as Record<string, unknown> | undefined | null;
   if (pl && typeof pl === 'object') {

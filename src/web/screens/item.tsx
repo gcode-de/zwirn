@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Archive, ArchiveRestore, ArrowLeft, Heart, Plus, Link2, RotateCcw, RotateCw, Search, Shuffle, Sparkles, Trash2, Upload, X } from 'lucide-react';
+import { Archive, ArchiveRestore, ArrowLeft, Check, Heart, Plus, Link2, RotateCcw, RotateCw, Search, Shuffle, Sparkles, Trash2, Upload, X } from 'lucide-react';
 import type { Attrs, ImageUse, Item } from '../../shared.ts';
 import { toPiece } from '../../shared.ts';
 import { FITS, formalityOf, info, MATERIALS, needsIron, PATTERNS, rainproof, SLOTS, TYPE_IDS, TYPES, warmthOf, type Fit, type Pattern, type TypeId } from '../../style/catalog.ts';
 import { colorName, SWATCHES } from '../../style/color.ts';
 import { rankPartners } from '../../style/outfits.ts';
 import { Picture } from '../mat.tsx';
+import { wearing, wearTrousers } from '../trousers.tsx';
 import { api, attempt, DEMO, getData, go, goBack, itemMap, me, meKey, pieces, putItem, toast, update, useData, wearStats } from '../state.ts';
 import { Button, Chips, Dialog, Empty, Field, Page, Toggle } from '../ui.tsx';
 import { Tile } from './closet.tsx';
@@ -153,6 +154,7 @@ function ItemView({ item }: { item: Item }) {
   const stats = wearStats(data.wears).get(item.id);
   const wardrobe = pieces(data.items), map = itemMap(data.items);
   const slot = TYPES[item.attrs.type].slot;
+  const on = wearing(data)?.id === item.id;
   const partners = useMemo(() => {
     const self = toPiece(item), ctx = me(data);
     // Two of every kind, so the strip shows combinations and not eight trousers
@@ -181,7 +183,9 @@ function ItemView({ item }: { item: Item }) {
         </div>
         <div className="stage-side">
           <p className="facts">{facts.join('. ')}</p>
-          <div className="actions"><Button kind="primary" icon={<Shuffle />} onClick={() => go(`kombinieren/${item.id}`)}>Outfit damit bauen</Button></div>
+          <div className="actions"><Button kind="primary" icon={<Shuffle />} onClick={() => go(`kombinieren/${item.id}`)}>Outfit damit bauen</Button>
+            {slot === 'bottom' && item.status === 'active' && <Button icon={<Check />} aria-pressed={on} onClick={() => { void wearTrousers(on ? undefined : item.id); if (!on) toast('Gemerkt, die Vorschläge bauen jetzt darauf auf'); }}>Trage ich gerade</Button>}
+          </div>
           <Editor item={item} change={change} more />
           <div className="row row-end">
             {item.status === 'archived' ? <Button kind="quiet" icon={<ArchiveRestore />} onClick={() => setStatus('active')}>Zurück in den Schrank</Button> : <Button kind="quiet" icon={<Archive />} onClick={() => setStatus('archived')}>Aussortieren</Button>}

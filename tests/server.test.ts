@@ -224,6 +224,9 @@ test('soft pictures are renewed in one go, and an empty account stops the batch'
 test('preferences are checked and kept', async () => {
   const s = (await a.req('PATCH', '/api/settings', { feel: 99, inside: false, noIron: true, prefs: { hemd: 'selten', quatsch: 'gern', polo: 'sehr' } })).body;
   assert.deepEqual([s.feel, s.inside, s.noIron, s.prefs], [8, false, true, { hemd: 'selten' }]);
+  assert.deepEqual((await a.req('PATCH', '/api/settings', { trousers: { id: 'abc-1', since: '2026-12-21' } })).body.trousers, { id: 'abc-1', since: '2026-12-21' });
+  assert.deepEqual((await a.req('PATCH', '/api/settings', { trousers: { id: '<b>', since: 'gestern' } })).body.trousers, { id: 'abc-1', since: '2026-12-21' });
+  assert.equal((await a.req('PATCH', '/api/settings', { trousers: null })).body.trousers, undefined);
   assert.deepEqual((await a.req('PATCH', '/api/settings', { prefs: {}, feel: 0, inside: true, noIron: false })).body.prefs, {});
   const [it] = await settle(a);
   assert.equal((await a.req('PATCH', `/api/items/${it.id}`, { attrs: { iron: true } })).body.attrs.iron, true);

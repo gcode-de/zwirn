@@ -157,10 +157,10 @@ export function addAccessories(outfit: Outfit, wardrobe: Piece[], ctx: Context =
 }
 
 /** Best outfits that also differ from each other. */
-export function diverse(list: Outfit[], n: number, overlap = 22): Outfit[] {
+export function diverse(list: Outfit[], n: number, overlap = 22, before: Outfit[] = []): Outfit[] {
   const pool = list.slice(0, 1500);
-  const chosen: Outfit[] = [];
-  while (chosen.length < n && pool.length) {
+  const chosen: Outfit[] = [...before];
+  while (chosen.length < before.length + n && pool.length) {
     let bestI = 0, best = -Infinity;
     for (let i = 0; i < pool.length; i++) {
       let v = pool[i].score;
@@ -172,7 +172,14 @@ export function diverse(list: Outfit[], n: number, overlap = 22): Outfit[] {
     }
     chosen.push(...pool.splice(bestI, 1));
   }
-  return chosen;
+  return chosen.slice(before.length);
+}
+
+/** `n` varied outfits. With `bottom` the first `own` keep those trousers on, the rest offers others. */
+export function lineup(list: Outfit[], n: number, bottom?: string, own = 5): Outfit[] {
+  const wears = (o: Outfit) => o.pieces.some((p) => p.id === bottom);
+  const first = bottom ? diverse(list.filter(wears), own, 34) : [];
+  return [...first, ...diverse(first.length ? list.filter((o) => !wears(o)) : list, n - first.length, 34, first)];
 }
 
 /** For every piece of one slot: how good does the best outfit get if it joins the fixed ones? */

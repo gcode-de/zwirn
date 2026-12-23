@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { colorName, SWATCHES } from '../src/style/color.ts';
 import { coverage, findGaps, pickGaps, tryIdeas } from '../src/style/gaps.ts';
-import { addAccessories, coatFor, diverse, generate, GOOD, learnTaste, rankPartners } from '../src/style/outfits.ts';
+import { addAccessories, coatFor, diverse, generate, GOOD, learnTaste, lineup, rankPartners } from '../src/style/outfits.ts';
 import { scoreOutfit, warmthNeed, type Context } from '../src/style/score.ts';
 import { readFileSync } from 'node:fs';
 import { info, TYPE_IDS, warmthOf } from '../src/style/catalog.ts';
@@ -188,4 +188,14 @@ test('preferences reach every suggestion', () => {
   assert.ok(findGaps(wardrobe, { styles: [...styles], noIron: true }).every((g) => g.piece.type !== 'hemd'));
   // The user can still insist
   assert.ok(generate(wardrobe, { ctx: { ...day, prefs: { hemd: 'nie' } }, fixed: ['hemd-hellblau'] }).length > 0);
+});
+
+test('trousers worn for days lead the list, others follow', () => {
+  const all = generate(wardrobe, { ctx: { occasion: 'alltag', tMin: 10, tMax: 16, styles: [...styles] }, minScore: 40 });
+  const own = (o: { pieces: { id: string }[] }) => o.pieces.some((p) => p.id === 'chino-beige');
+  const list = lineup(all, 12, 'chino-beige');
+  assert.equal(list.length, 12);
+  assert.deepEqual(list.map(own), [...Array(5).fill(true), ...Array(7).fill(false)]);
+  assert.equal(new Set(list.map((o) => o.pieces.map((p) => p.id).sort().join())).size, 12);
+  assert.deepEqual(lineup(all, 12, 'gibt-es-nicht'), lineup(all, 12));
 });

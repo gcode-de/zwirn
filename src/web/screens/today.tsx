@@ -3,16 +3,22 @@ import { Bookmark, Check, ChevronLeft, ChevronRight, Settings, Shuffle, ThumbsDo
 import type { Item } from '../../shared.ts';
 import { FEEL } from '../../shared.ts';
 import { needsIron, TYPES, type TypeId } from '../../style/catalog.ts';
-import { addAccessories, coatFor, diverse, freshen, generate, outfitKey, type Outfit } from '../../style/outfits.ts';
+import { addAccessories, coatFor, freshen, generate, lineup, outfitKey, type Outfit } from '../../style/outfits.ts';
 import { ConditionsBar, useConditions } from '../conditions.tsx';
+import { TrousersBar, wearing } from '../trousers.tsx';
 import { Mat } from '../mat.tsx';
 import { api, attempt, getData, go, isoDate, itemMap, pieces, saveSettings, toast, update, useData, wearStats } from '../state.ts';
 import { Button, Chips, Empty, Page, Reasons, Score } from '../ui.tsx';
 
+/** Worn for days in a row, unlike sweatpants or swim shorts */
+const STAY: TypeId[] = ['jeans', 'chino', 'stoffhose', 'shorts', 'jeansshorts'];
 export async function wearToday(ids: string[]) {
   const date = isoDate(), before = getData().wears;
   const next = [{ date, itemIds: ids }, ...before.filter((w) => w.date !== date)].filter((w) => w.itemIds.length);
   update(() => ({ wears: next }));
+  // Trousers stay on for days, so the next suggestions start from them
+  const map = itemMap(getData().items), own = ids.map((id) => map.get(id)).find((i) => i && STAY.includes(i.attrs.type));
+  if (own && wearing(getData())?.id !== own.id) void saveSettings({ trousers: { id: own.id, since: date } });
   if ((await attempt(() => api.wear(date, ids).then(() => true))) === undefined) update(() => ({ wears: before }));
 }
 export async function rate(ids: string[], value: 1 | -1 | 0) {
@@ -60,18 +66,23 @@ export function Today() {
 
   // Ratings change the order next time, not under the user's finger
   const taste = useRef(c.ctx.taste).current;
-  const key = JSON.stringify([c.cond, wardrobe.length, { ...data.settings, place: 0, tuned: 0 }]);
+  // Marking an outfit as worn may change the trousers, but must not reshuffle what is on screen
+  const [bottom, setBottom] = useState(() => wearing(data)?.id);
+  const key = JSON.stringify([c.cond, wardrobe.length, bottom, { ...data.settings, place: 0, tuned: 0, trousers: 0 }]);
   const list = useMemo<Outfit[]>(() => {
     const ctx = { ...c.ctx, taste };
     const all = generate(wardrobe, { ctx, minScore: 40 });
+    const mine = bottom ? all.filter((o) => o.pieces.some((p) => p.id === bottom)).slice(0, 1500) : [];
     const past = new Map([...wearStats(data.wears)].filter(([, w]) => w.last !== today));
-    return diverse(freshen(all.slice(0, 3000), past, today), 12, 34).map((o) => addAccessories(o, wardrobe, ctx));
+    return lineup(freshen([...new Set([...mine, ...all.slice(0, 3000)])], past, today), 12, bottom).map((o) => addAccessories(o, wardrobe, ctx));
   }, [key]);
   const i = Math.min(at, Math.max(0, list.length - 1)), o = list[i];
   // Asked once after a thumbs down, answered with one tap or ignored
   const [why, setWhy] = useState<Item[]>();
   useEffect(() => { setAt(0); }, [key]);
   const step = (d: number) => setAt((i + d + list.length) % list.length);
+
+  const hasOwn = (x: Outfit) => x.pieces.some((p) => p.id === bottom), ownFirst = !!list[0] && hasOwn(list[0]);
 
   const swipe = useRef<number>(undefined);
   const inbox = data.items.filter((x) => x.status === 'review').length;
@@ -105,13 +116,14 @@ export function Today() {
           {list.length > 1 && (
             <div className="stage-nav">
               <Button kind="quiet" icon={<ChevronLeft />} aria-label="Voriger Vorschlag" onClick={() => step(-1)} />
-              <span aria-live="polite">Vorschlag {i + 1} von {list.length}</span>
+              <span aria-live="polite">Vorschlag {i + 1} von {list.length}{ownFirst && (hasOwn(o) ? ', mit deiner Hose' : ', andere Hose')}</span>
               <Button kind="quiet" icon={<ChevronRight />} aria-label="Nächster Vorschlag" onClick={() => step(1)} />
             </div>
           )}
         </div>
         <div className="stage-side">
           <ConditionsBar c={{ ...c, setOccasion: (x) => { setAt(0); c.setOccasion(x); }, setManual: (m) => { setAt(0); c.setManual(m); } }} />
+          <TrousersBar onChange={(id) => { setBottom(id); setAt(0); }} hint={bottom && bottom === wearing(data)?.id && !ownFirst ? 'Passt nicht zu Anlass oder Wetter' : undefined} />
           {o && <>
             <Score value={o.score} />
             <Reasons list={o.reasons} />

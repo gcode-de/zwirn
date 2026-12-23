@@ -32,7 +32,7 @@ export interface Api {
   wear(date: string, itemIds: string[]): Promise<unknown>;
   saveTrip(id: string, data: TripData): Promise<SavedTrip>;
   removeTrip(id: string): Promise<unknown>;
-  settings(patch: Partial<Omit<Settings, 'place'>> & { place?: Place | null }): Promise<Settings>;
+  settings(patch: Partial<Omit<Settings, 'place' | 'trousers'>> & { place?: Place | null; trousers?: Settings['trousers'] | null }): Promise<Settings>;
   aiKey(key: string | null): Promise<unknown>;
   addToken(label: string): Promise<{ token: string }>;
   removeToken(id: string): Promise<unknown>;
