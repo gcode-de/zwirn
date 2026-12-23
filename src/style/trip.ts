@@ -151,8 +151,8 @@ export function planTrip(wardrobe: Piece[], trip: Trip): Packing {
     const g = s.glasses[0];
     if (g) bag.set(g.id, g);
   }
-  if ((trip.activities.strand ?? 0) > 0 && ![...bag.values()].some((p) => p.type === 'badehose')) {
-    const b = usable.find((p) => p.type === 'badehose');
+  if ((trip.activities.strand ?? 0) > 0 && ![...bag.values()].some((p) => p.type === 'badehose' || p.type === 'badeanzug')) {
+    const b = usable.find((p) => p.type === 'badehose' || p.type === 'badeanzug');
     if (b) bag.set(b.id, b);
   }
   if (trip.tMin < 4) for (const type of ['muetze', 'schal', 'handschuhe'] as const) {
@@ -176,10 +176,10 @@ export function planTrip(wardrobe: Piece[], trip: Trip): Packing {
   const overused = [...countDays(events, plan.chosen)].filter(([p, days]) => days.size > wears(p));
   if (overused.length) warnings.push(`${overused.map(([p]) => info(p).label).filter(uniq).join(', ')}: zu wenig Wechsel für ${trip.days} Tage. Einmal waschen einplanen oder mehr davon mitnehmen.`);
 
-  const bulky = pieces.filter((p) => ['jacket', 'coat', 'shoes', 'mid', 'bottom'].includes(info(p).slot) && info(p).bulk >= HEAVY);
+  const bulky = pieces.filter((p) => ['jacket', 'coat', 'shoes', 'mid', 'dress', 'bottom'].includes(info(p).slot) && info(p).bulk >= HEAVY);
   const wear = (['coat', 'jacket', 'shoes', 'bottom'] as const).flatMap((slot) => bulky.filter((p) => info(p).slot === slot).sort((a, b) => info(b).bulk - info(a).bulk).slice(0, 1)).map((p) => p.id);
 
-  return { pieces, wear, events: planned, combos: combos.size, essentials: essentials(trip), warnings };
+  return { pieces, wear, events: planned, combos: combos.size, essentials: essentials(trip, pieces), warnings };
 }
 
 const uniq = <T,>(v: T, i: number, a: T[]) => a.indexOf(v) === i;
@@ -207,7 +207,7 @@ function thin(list: Outfit[], n: number): Outfit[] {
   return [...keep];
 }
 
-function essentials(trip: Trip): Essential[] {
+function essentials(trip: Trip, pieces: Piece[]): Essential[] {
   const sets = trip.laundry ? Math.min(trip.days, 5) + 1 : trip.days + 1;
   const a = trip.activities;
   const list: Essential[] = [{ name: 'Unterwäsche', count: sets }, { name: 'Socken', count: sets }, { name: 'Schlafzeug' }, { name: 'Kulturbeutel' }, { name: 'Ladekabel' }];
@@ -218,6 +218,7 @@ function essentials(trip: Trip): Essential[] {
   if (a.wandern) list.push({ name: 'Wandersocken', count: Math.min(a.wandern, sets) }, { name: 'Tagesrucksack' });
   if (trip.rain) list.push({ name: 'Regenschirm' });
   if (trip.tMin < 4) list.push({ name: 'Handschuhe' });
+  if (trip.tMax < 17 && pieces.some((p) => p.type === 'kleid' || p.type === 'rock')) list.push({ name: 'Strumpfhosen', count: Math.min(3, trip.days) });
   if (trip.laundry) list.push({ name: 'Reisewaschmittel' });
   return list;
 }

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Heart, Search, X } from 'lucide-react';
 import type { Item } from '../../shared.ts';
-import { SLOTS, TYPES, type Slot } from '../../style/catalog.ts';
+import { slotsFor, TYPES, type Slot } from '../../style/catalog.ts';
 import { colorName, lch, SWATCHES, type ColorName } from '../../style/color.ts';
 import { Picture, Placeholder } from '../mat.tsx';
 import { api, attempt, getData, itemMap, putItem, remember, setQuery, useData, useQuery, wearStats } from '../state.ts';
@@ -12,7 +12,7 @@ const SORTS: Record<Sort, string> = { art: 'Nach Art', neu: 'Neueste zuerst', fa
 interface Filter { slot: Slot | 'alle'; color?: ColorName; q: string; fav: boolean; archived: boolean }
 
 // Filters live in the address, so going back from a piece finds the same view
-const WORD: Record<Slot, string> = { coat: 'jacken', jacket: 'sakkos', mid: 'pullover', top: 'oberteile', bottom: 'hosen', shoes: 'schuhe', glasses: 'brillen', extra: 'extras' };
+const WORD: Record<Slot, string> = { coat: 'jacken', jacket: 'sakkos', mid: 'pullover', top: 'oberteile', dress: 'kleider', bottom: 'hosen', shoes: 'schuhe', glasses: 'brillen', extra: 'extras' };
 const read = (p: URLSearchParams): Filter => ({
   slot: (Object.keys(WORD) as Slot[]).find((s) => WORD[s] === p.get('art')) ?? 'alle',
   color: Object.hasOwn(SWATCHES, p.get('farbe') ?? '') ? (p.get('farbe') as ColorName) : undefined,
@@ -38,7 +38,8 @@ export const Tile = ({ item, sub, heart }: { item: Item; sub?: string; heart?: b
 );
 
 export function Closet() {
-  const { items, wears } = useData();
+  const { items, wears, settings } = useData();
+  const SLOTS = slotsFor(settings.fashion);
   const query = useQuery(), f = read(query);
   const patch = (p: Partial<Filter>) => write({ ...read(query), ...p });
   const [sort, setSort] = useState<Sort>(() => remember.get<Sort>('sort') ?? 'art');

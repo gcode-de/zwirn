@@ -54,8 +54,8 @@ export interface Described {
   type: TypeId; name: string; brand: string; colors: ItemColor[]; pattern: Pattern; material: string; fit: Fit; formality: number;
 }
 
-const DESCRIBE = `Du katalogisierst Kleidung für einen digitalen Kleiderschrank. Beschreibe genau das eine Kleidungsstück, das im Mittelpunkt des Fotos steht.
-- type: der passendste Typ. Bedeutung: ${TYPE_IDS.map((id) => `${id}=${TYPES[id].label}`).join(', ')}.
+const describePrompt = (among: TypeId[]) => `Du katalogisierst Kleidung für einen digitalen Kleiderschrank. Beschreibe genau das eine Kleidungsstück, das im Mittelpunkt des Fotos steht.
+- type: der passendste Typ. Bedeutung: ${among.map((id) => `${id}=${TYPES[id].label}`).join(', ')}.
 - name: kurzer deutscher Name mit Farbe, zum Beispiel "Navyfarbenes Leinenhemd". Höchstens 40 Zeichen, keine Werbesprache.
 - brand: Marke nur, wenn sie lesbar oder am Logo eindeutig ist, sonst leer.
 - colors: ein bis drei Hauptfarben als Hex-Wert mit Flächenanteil. Gib die echte Stofffarbe bei neutralem Tageslicht an, rechne Schatten, Farbstich und Untergrund heraus. Größte Fläche zuerst.
@@ -63,18 +63,19 @@ const DESCRIBE = `Du katalogisierst Kleidung für einen digitalen Kleiderschrank
 - material: Merino oder Funktionsstoff nur, wenn Glanz, Struktur, Etikett oder Marke dafür sprechen (etwa Icebreaker, Smartwool, Odlo).
 - formality: 1 = Sport und Sofa, 2 = Freizeit, 3 = Smart Casual, 4 = Büro mit Sakko, 5 = Anzug. Eine Nachkommastelle ist erlaubt.`;
 
-export async function describe(key: string, photo: Buffer, hint?: string): Promise<Described> {
+export async function describe(key: string, photo: Buffer, hint?: string, among: TypeId[] = TYPE_IDS): Promise<Described> {
   const schema = {
     type: 'OBJECT',
     properties: {
-      type: { type: 'STRING', enum: TYPE_IDS }, name: { type: 'STRING' }, brand: { type: 'STRING' },
+      type: { type: 'STRING', enum: among }, name: { type: 'STRING' }, brand: { type: 'STRING' },
       colors: { type: 'ARRAY', items: { type: 'OBJECT', properties: { hex: { type: 'STRING' }, share: { type: 'NUMBER' } }, required: ['hex', 'share'] } },
       pattern: { type: 'STRING', enum: Object.keys(PATTERNS) }, material: { type: 'STRING', enum: [...MATERIALS] },
       fit: { type: 'STRING', enum: Object.keys(FITS) }, formality: { type: 'NUMBER' },
     },
     required: ['type', 'name', 'brand', 'colors', 'pattern', 'material', 'fit', 'formality'],
   };
-  const text = hint ? `${DESCRIBE}\nTitel aus dem Shop, nur als Hinweis auf Marke und Material: ${JSON.stringify(hint.slice(0, 200))}` : DESCRIBE;
+  const task = describePrompt(among);
+  const text = hint ? `${task}\nTitel aus dem Shop, nur als Hinweis auf Marke und Material: ${JSON.stringify(hint.slice(0, 200))}` : task;
   const r = await call(key, config.ai.visionModel, [await jpeg(photo, 1024), { text }], { responseMimeType: 'application/json', responseSchema: schema }, 60e3);
   const raw = r.candidates?.[0]?.content?.parts?.filter((p) => !p.thought).map((p) => p.text ?? '').join('') ?? '';
   let d: Record<string, unknown>;
@@ -101,6 +102,8 @@ function studioPrompt({ type, name, brand, blurred }: About): string {
   const { slot } = TYPES[type];
   const view = slot === 'shoes' ? 'Zeige das Paar nebeneinander, leicht schräg von vorn oben, beide Schuhe vollständig.'
     : slot === 'glasses' ? 'Zeige die Brille aufgeklappt, exakt von vorn.'
+    : type === 'rock' ? 'Zeige den Rock exakt von vorn, senkrecht hängend, Bund oben, vollständig bis zum Saum.'
+    : slot === 'dress' ? 'Zeige das Teil exakt von vorn, aufrecht und symmetrisch, wie auf einer unsichtbaren Puppe, vollständig vom Ausschnitt bis zum Saum.'
     : slot === 'bottom' ? 'Zeige die Hose exakt von vorn, senkrecht hängend, Bund oben, beide Beine gerade und vollständig bis zum Saum.'
     : slot === 'extra' ? 'Zeige das Teil exakt von vorn.'
     : 'Zeige das Teil exakt von vorn, aufrecht und symmetrisch, wie auf einer unsichtbaren Puppe. Ärmel hängen locker neben dem Körper.';
@@ -114,7 +117,7 @@ Weiches, gleichmäßiges Studiolicht ohne harte Schatten. Kein Mensch, kein Büg
 /** Returns an image, transparent if the model can do that. The caller checks. */
 export async function frontView(key: string, photo: Buffer, about: About): Promise<Buffer> {
   const slot = TYPES[about.type].slot;
-  const aspectRatio = slot === 'bottom' ? '2:3' : slot === 'shoes' || slot === 'glasses' ? '4:3' : '4:5';
+  const aspectRatio = slot === 'bottom' || slot === 'dress' ? '2:3' : slot === 'shoes' || slot === 'glasses' ? '4:3' : '4:5';
   const parts = [await jpeg(photo, 1536), { text: studioPrompt(about) }];
   const image = { aspectRatio, imageSize: '1K' };
   let r: Reply;

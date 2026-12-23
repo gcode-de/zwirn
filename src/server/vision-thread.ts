@@ -4,7 +4,7 @@ import { isMainThread, parentPort, Worker, workerData } from 'node:worker_thread
 import { MemoryError, Vision, type Guess } from './vision.ts';
 
 type Method = 'cutout' | 'recognise';
-interface Call { id: number; method: Method; input: Uint8Array }
+interface Call { id: number; method: Method; input: Uint8Array; among?: string[] }
 interface Answer { id: number; value?: unknown; error?: { message: string; memory: boolean } }
 const IDLE = 3 * 60e3;
 
@@ -21,7 +21,7 @@ export class VisionThread implements Pick<Vision, Method> {
     const r = await this.call<{ png: Uint8Array; ok: boolean }>('cutout', input);
     return { ok: r.ok, png: Buffer.from(r.png.buffer, r.png.byteOffset, r.png.byteLength) };
   }
-  recognise = (input: Buffer) => this.call<Guess>('recognise', input);
+  recognise = (input: Buffer, among?: string[]) => this.call<Guess>('recognise', input, among);
 
   private start() {
     const w = new Worker(new URL(import.meta.url), { workerData: this.data });
@@ -41,13 +41,13 @@ export class VisionThread implements Pick<Vision, Method> {
     return w;
   }
 
-  private call<T>(method: Method, input: Buffer): Promise<T> {
+  private call<T>(method: Method, input: Buffer, among?: string[]): Promise<T> {
     clearTimeout(this.idle);
     const w = (this.worker ??= this.start());
     const id = this.next++;
     return new Promise<T>((ok, fail) => {
       this.open.set(id, { ok, fail });
-      w.postMessage({ id, method, input } satisfies Call);
+      w.postMessage({ id, method, input, among } satisfies Call);
     }).finally(() => {
       clearTimeout(this.idle);
       this.idle = setTimeout(() => { if (!this.open.size) { this.worker = undefined; void w.terminate(); } }, IDLE);
@@ -60,11 +60,11 @@ if (!isMainThread && workerData?.dir) {
   const vision = new Vision(workerData.dir, workerData.threads);
   // One picture at a time: each run needs gigabytes of memory
   let queue = Promise.resolve();
-  parentPort!.on('message', ({ id, method, input }: Call) => {
+  parentPort!.on('message', ({ id, method, input, among }: Call) => {
     queue = queue.then(async () => {
       const answer: Answer = { id };
       try {
-        answer.value = await vision[method](Buffer.from(input));
+        answer.value = await vision[method](Buffer.from(input), among);
       } catch (e) {
         answer.error = { message: (e as Error).message, memory: e instanceof MemoryError };
       }

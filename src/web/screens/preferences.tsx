@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import { FASHION, PREFS, type Fashion } from '../../shared.ts';
-import { SLOTS, TYPE_IDS, TYPES, type StyleTag, type TypeId } from '../../style/catalog.ts';
+import { slotsFor, TYPE_IDS, TYPES, type StyleTag, type TypeId } from '../../style/catalog.ts';
 import type { Pref } from '../../style/score.ts';
 import { activeItems, goBack, saveSettings, useData } from '../state.ts';
 import { Button, Chips, Page, Segment, Toggle } from '../ui.tsx';
@@ -20,7 +20,7 @@ export function Preferences() {
   useEffect(() => { if (!s.tuned) void saveSettings({ tuned: true }); }, []);
   const owned = new Map<TypeId, number>();
   for (const i of activeItems(items)) owned.set(i.attrs.type, (owned.get(i.attrs.type) ?? 0) + 1);
-  const groups = SLOTS.filter((g) => g.id !== 'glasses' && g.id !== 'extra')
+  const groups = slotsFor(s.fashion).filter((g) => g.id !== 'glasses' && g.id !== 'extra')
     .map((g) => ({ ...g, types: TYPE_IDS.filter((t) => TYPES[t].slot === g.id && (owned.has(t) || s.prefs[t])) })).filter((g) => g.types.length);
   // The nearest step, should another program have set a value in between
   const feel = FEELS.reduce((a, f) => (Math.abs(Number(f.id) - s.feel) < Math.abs(Number(a.id) - s.feel) ? f : a)).id;

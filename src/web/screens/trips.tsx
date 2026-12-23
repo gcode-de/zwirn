@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ArrowLeft, Ban, CloudRain, Pin, PinOff, Plus, Trash2 } from 'lucide-react';
 import type { SavedTrip, TripData } from '../../shared.ts';
-import { SLOTS, TYPES } from '../../style/catalog.ts';
+import { slotsFor, TYPES } from '../../style/catalog.ts';
 import { OCCASIONS, type OccasionId } from '../../style/score.ts';
 import type { Weather } from '../api.ts';
 import { useTrip } from '../compute.ts';
@@ -112,7 +112,7 @@ function PackingList({ trip, onEdit }: { trip: SavedTrip; onEdit: () => void }) 
   const p = result?.plan;
   const all = p ? [...p.pieces.map((x) => x.id), ...p.essentials.map((e) => e.name)] : [];
   const done = all.filter((x) => packed.includes(x)).length;
-  const groups = p ? SLOTS.map((s) => ({ ...s, list: p.pieces.filter((x) => TYPES[x.type].slot === s.id) })).filter((g) => g.list.length) : [];
+  const groups = p ? slotsFor(data.settings.fashion).map((s) => ({ ...s, list: p.pieces.filter((x) => TYPES[x.type].slot === s.id) })).filter((g) => g.list.length) : [];
 
   return (
     <Page wide title={d.name} actions={<><Button kind="quiet" className="back" icon={<ArrowLeft />} aria-label="Zurück" onClick={() => go('reisen')} /><Button onClick={onEdit}>Ändern</Button><Button kind="quiet" icon={<Trash2 />} aria-label="Reise löschen" onClick={() => setAsk(true)} /></>}>

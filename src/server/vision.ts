@@ -107,7 +107,8 @@ export class Vision {
     return { png: await sharp(rgba, { raw: { width: part.width, height: part.height, channels: 4 } }).png({ compressionLevel: 3 }).toBuffer(), ok };
   }
 
-  async recognise(input: Buffer): Promise<Guess> {
+  /** `among` limits the answer to types that can hang in this wardrobe. */
+  async recognise(input: Buffer, among?: string[]): Promise<Guess> {
     const n = 224 * 224;
     const data = await sharp(input).rotate().flatten({ background: '#fff' }).resize(224, 224, { fit: 'fill', kernel: 'cubic' }).toColourspace('srgb').removeAlpha().raw().toBuffer();
     const x = new Float32Array(3 * n);
@@ -120,7 +121,7 @@ export class Vision {
       for (const { id, v } of this.labels[group]) best.set(id, Math.max(best.get(id) ?? -1, dot(v, e)));
       return [...best].sort((a, b) => b[1] - a[1]);
     };
-    const type = rank('type'), t = type[0][0] as TypeId;
+    const type = rank('type').filter(([id]) => !among || among.includes(id)), t = type[0][0] as TypeId;
     const fits = plausible(t);
     return { type: t, sure: type[0][1] - type[1][1] > 0.012, pattern: TYPES[t].slot === 'shoes' ? 'uni' : (rank('pattern')[0][0] as Pattern), material: rank('material').find(([id]) => fits.includes(id))![0] };
   }
@@ -140,6 +141,9 @@ function plausible(t: TypeId): string[] {
   if (t === 'steppweste') return ['Synthetik', 'Fleece'];
   if (['regenjacke', 'winterjacke', 'bomberjacke', 'badehose', 'sportshorts'].includes(t)) return ['Synthetik'];
   if (['pullover', 'cardigan', 'muetze', 'schal'].includes(t)) return ['Strick', 'Wolle'];
+  if (t === 'badeanzug' || t === 'leggings') return ['Synthetik', 'Baumwolle'];
+  if (t === 'kleid') return ['Baumwolle', 'Leinen', 'Synthetik', 'Strick', 'Wolle', 'Denim', 'Cord'];
+  if (t === 'rock') return ['Baumwolle', 'Leinen', 'Synthetik', 'Wolle', 'Denim', 'Cord', 'Leder'];
   if (slot === 'top') return ['Baumwolle', 'Leinen', 'Synthetik'];
   return ['Baumwolle', 'Leinen', 'Wolle', 'Cord', 'Synthetik', 'Fleece'];
 }

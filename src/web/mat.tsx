@@ -22,6 +22,11 @@ function layout(items: Item[]): Map<string, Spot> {
   const upper = [...of('coat'), ...of('jacket'), ...of('top'), ...of('mid')];
   const at = [[[3, 12]], [[0, 3], [13, 38]], [[0, 1], [17, 24], [3, 52]], [[0, 1], [22, 14], [3, 36], [16, 56]]][Math.min(upper.length, 4) - 1] ?? [];
   upper.slice(0, 4).forEach((i, k) => out.set(i.id, { x: at[k][0], y: at[k][1], ...size(i, upper.length > 3 ? 72 : upper.length > 1 ? 80 : 88), z: k + 1 }));
+  for (const i of of('dress')) {
+    const s = size(i, 74);
+    // Alone it takes the middle, with a layer it lies to the right like trousers do
+    out.set(i.id, { x: upper.length ? W - s.w - 4 : (W - s.w) / 2 + 8, y: Math.max(4, Math.min(upper.length ? 40 : 18, H - s.h - 6)), ...s, z: 5 });
+  }
   for (const i of of('bottom')) {
     const s = size(i, 58);
     out.set(i.id, { x: W - s.w - 3, y: Math.min(48, H - s.h - 4), ...s, z: 5 });

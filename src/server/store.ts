@@ -4,7 +4,7 @@ import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import sharp from 'sharp';
 import { autoName, blurred, DEFAULT_SETTINGS, patchAttrs, type Attrs, type Images, type ImageUse, type Item, type ItemStatus, type Settings } from '../shared.ts';
-import { info } from '../style/catalog.ts';
+import { info, suits, TYPE_IDS } from '../style/catalog.ts';
 import { AiError, describe, frontView } from './ai.ts';
 import type { User } from './auth.ts';
 import { config } from './config.ts';
@@ -224,7 +224,9 @@ export class Store {
   private async process(userId: string, item: Item) {
     const photo = await this.read(userId, item, 'original');
     const { png, ok } = await this.vision.cutout(photo);
-    const guess = await this.vision.recognise(photo);
+    const { key, settings } = this.owner(userId);
+    const among = TYPE_IDS.filter((t) => suits(settings.fashion, t));
+    const guess = await this.vision.recognise(photo, among);
     const colors = ok ? await mainColors(png, await exposure(photo)) : [{ hex: '#8d9094', share: 1 }];
     const given = item.attrs.name === 'Neues Teil' ? undefined : item.attrs.name;
     let attrs: Attrs = {
@@ -233,10 +235,9 @@ export class Store {
     };
     let problem: string | null = ok ? null : 'Das Freistellen hat nicht sauber geklappt. Ein ruhiger Untergrund mit Kontrast hilft.';
 
-    const { key, settings } = this.owner(userId);
     if (key && settings.autoDescribe) {
       try {
-        const d = await describe(key, photo, given);
+        const d = await describe(key, photo, given, among);
         attrs = { ...attrs, ...d, colors: d.colors.length ? d.colors : colors, name: d.name || attrs.name, by: 'ki', ...(!d.brand && { brand: undefined }) };
         delete attrs.unsure;
       } catch (e) {

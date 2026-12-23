@@ -1,5 +1,5 @@
 // Types and validation shared by server and web app.
-import { FITS, isTypeId, PATTERNS, TYPES, type Fit, type ItemColor, type Pattern, type Piece, type StyleTag, type TypeId } from './style/catalog.ts';
+import { FITS, isTypeId, PATTERNS, TYPES, type Fashion, type Fit, type ItemColor, type Pattern, type Piece, type StyleTag, type TypeId } from './style/catalog.ts';
 import { colorName, isHex } from './style/color.ts';
 import { OCCASIONS, type Context, type OccasionId, type Pref, type Prefs } from './style/score.ts';
 import type { Trip } from './style/trip.ts';
@@ -65,13 +65,13 @@ export interface Settings { styles: StyleTag[]; place?: { name: string; lat: num
   /** The wearer has looked at the preferences once */
   tuned?: boolean;
 }
-export type Fashion = 'herren' | 'damen' | 'alle';
+export type { Fashion };
 export const FASHION: Record<Fashion, string> = { damen: 'Damenmode', herren: 'Herrenmode', alle: 'Beides' };
 export const FEEL = { min: -4, max: 8 };
 export const PREFS: Record<Pref, string> = { nie: 'Nie', selten: 'Selten', gern: 'Gern' };
 
 /** The part of a rating context that belongs to the person, not to the day. */
-export const personal = (s: Settings, taste?: Context['taste']) => ({ styles: s.styles, feel: s.feel, inside: s.inside, noIron: s.noIron, prefs: s.prefs, taste });
+export const personal = (s: Settings, taste?: Context['taste']) => ({ styles: s.styles, feel: s.feel, inside: s.inside, noIron: s.noIron, prefs: s.prefs, fashion: s.fashion, taste });
 
 export interface ApiToken { id: string; label: string; createdAt: string; lastUsedAt?: string }
 

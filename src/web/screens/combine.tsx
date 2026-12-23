@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Bookmark, Check, Lock, LockOpen, Shuffle } from 'lucide-react';
-import { SLOTS, TYPES, type Piece, type Slot } from '../../style/catalog.ts';
+import { slotsFor, TYPES, type Piece, type Slot } from '../../style/catalog.ts';
 import { coatFor, diverse, generate, outfitKey, rankPartners } from '../../style/outfits.ts';
 import { scoreOutfit } from '../../style/score.ts';
 import { ConditionsBar, useConditions } from '../conditions.tsx';
@@ -11,7 +11,9 @@ import { Button, Empty, Page, Reasons, Score, Tape } from '../ui.tsx';
 import { saveOutfit, wearToday } from './today.tsx';
 
 type Pick = Partial<Record<Slot, string>>;
-const OPTIONAL: Slot[] = ['coat', 'jacket', 'mid', 'glasses', 'extra'];
+const OPTIONAL: Slot[] = ['coat', 'jacket', 'mid', 'dress', 'glasses', 'extra'];
+/** A dress and what it replaces cannot be on at the same time. */
+const instead = (s: Slot): Slot[] => (s === 'dress' ? ['top', 'bottom'] : s === 'top' || s === 'bottom' ? ['dress'] : []);
 
 export function Combine({ start }: { start: string[] }) {
   const data = useData();
@@ -35,7 +37,7 @@ export function Combine({ start }: { start: string[] }) {
 
   const chosen = wardrobe.filter((p) => Object.values(pick).includes(p.id));
   const items = chosen.map((p) => map.get(p.id)!);
-  const dressed = !!pick.bottom && !!pick.shoes && !!(pick.top || pick.mid);
+  const dressed = !!pick.shoes && !!(pick.dress || (pick.bottom && (pick.top || pick.mid)));
   const verdict = useMemo(() => scoreOutfit(chosen, c.ctx), [chosen.map((p) => p.id).join(), c.ctx]);
 
   const shuffle = () => {
@@ -52,7 +54,7 @@ export function Combine({ start }: { start: string[] }) {
     setPick((old) => ({ ...toPick((barred.has('coat') ? o.pieces : withCoat(o.pieces)).map((p) => p.id)), ...(old.glasses && !barred.has('glasses') && { glasses: old.glasses }), ...(old.extra && { extra: old.extra }) }));
   };
 
-  const rows = SLOTS.filter((s) => wardrobe.some((p) => TYPES[p.type].slot === s.id));
+  const rows = slotsFor(data.settings.fashion).filter((s) => wardrobe.some((p) => TYPES[p.type].slot === s.id));
   if (!wardrobe.length) return <Page title="Kombinieren"><Empty title="Hier brauchst du Teile im Schrank" action={<a className="btn btn-primary" href="#/aufnehmen">Teile aufnehmen</a>} /></Page>;
 
   return (
@@ -65,10 +67,10 @@ export function Combine({ start }: { start: string[] }) {
             {rows.map((s) => <Rack key={s.id} slot={s.id} label={s.label} value={pick[s.id]} locked={locked.includes(s.id)}
               ranked={rankPartners(wardrobe, chosen, s.id, c.ctx)}
               onLock={() => setLocked((l) => (l.includes(s.id) ? l.filter((x) => x !== s.id) : [...l, s.id]))}
-              onPick={(id) => setPick((p) => { const n = { ...p }; if (id) n[s.id] = id; else delete n[s.id]; return n; })} />)}
+              onPick={(id) => setPick((p) => { const n = { ...p }; if (id) { n[s.id] = id; for (const x of instead(s.id)) delete n[x]; } else delete n[s.id]; return n; })} />)}
           </div>
           <div className="dock">
-            {dressed ? <Score value={verdict.score} /> : <p className="hint">Es fehlt noch {[!(pick.top || pick.mid) && 'ein Oberteil', !pick.bottom && 'eine Hose', !pick.shoes && 'Schuhe'].filter(Boolean).join(', ')}.</p>}
+            {dressed ? <Score value={verdict.score} /> : <p className="hint">Es fehlt noch {[!pick.dress && !(pick.top || pick.mid) && 'ein Oberteil', !pick.dress && !pick.bottom && (data.settings.fashion === 'herren' ? 'eine Hose' : 'Hose oder Rock'), !pick.shoes && 'Schuhe'].filter(Boolean).join(', ')}.</p>}
             <div className="actions">
               <Button kind="primary" icon={<Shuffle />} onClick={shuffle}>Neu mischen</Button>
               <Button icon={<Bookmark />} disabled={!dressed} onClick={() => saveOutfit(items)}>Speichern</Button>

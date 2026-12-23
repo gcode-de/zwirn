@@ -5,9 +5,9 @@ import { coverage, findGaps, pickGaps, tryIdeas } from '../src/style/gaps.ts';
 import { addAccessories, coatFor, diverse, generate, GOOD, learnTaste, lineup, missingFor, rankPartners } from '../src/style/outfits.ts';
 import { scoreOutfit, warmthNeed, type Context } from '../src/style/score.ts';
 import { readFileSync } from 'node:fs';
-import { info, TYPE_IDS, warmthOf } from '../src/style/catalog.ts';
+import { info, suits, TYPE_IDS, warmthOf } from '../src/style/catalog.ts';
 import { planTrip, type Trip } from '../src/style/trip.ts';
-import { byId, wardrobe } from './wardrobe.ts';
+import { byId, hers, wardrobe } from './wardrobe.ts';
 
 const score = (ids: string, ctx: Context = {}) => scoreOutfit(byId(...ids.split(' ')), ctx).score;
 const styles = ['casual', 'smart'] as const;
@@ -232,4 +232,39 @@ test('merino leads on a hike, and shirts kept for sports stay out of everyday ou
   assert.ok(!rankPartners(all, byId('jeans-dunkel'), 'top').some((r) => r.piece === merino));
   assert.equal(missingFor(wardrobe.filter((p) => info(p).slot !== 'bottom'), { occasion: 'sport' }), 'Hose');
   assert.equal(missingFor(wardrobe, { occasion: 'alltag' }), undefined);
+});
+
+test('a dress replaces top and trousers', () => {
+  const base = { styles: [...styles], inside: true, fashion: 'damen' as const };
+  const of = (o: { pieces: { type: string }[] }, slot: string) => o.pieces.filter((p) => info(p as never).slot === slot).length;
+  for (const [occasion, tMin, tMax] of [['alltag', 18, 28], ['arbeit', 8, 15], ['ausgehen', -2, 4], ['feier', 14, 22]] as const) {
+    const all = generate(hers, { ctx: { ...base, occasion, tMin, tMax }, minScore: 40 });
+    for (const o of all) {
+      assert.equal(of(o, 'shoes'), 1);
+      if (of(o, 'dress')) assert.equal(of(o, 'top') + of(o, 'bottom'), 0);
+      else assert.equal(of(o, 'bottom'), 1);
+    }
+    assert.ok(all.some((o) => of(o, 'dress')) && all.some((o) => !of(o, 'dress')), occasion);
+    assert.ok(!all.some((o) => o.pieces.some((p) => p.type === 'badeanzug')), occasion);
+    assert.ok(all[0].score >= 85, `${occasion}: ${all[0].score}`);
+  }
+  // Locked pieces decide which of the two it is
+  assert.ok(generate(hers, { ctx: base, fixed: ['h-jeans'] }).every((o) => !of(o, 'dress')));
+  assert.ok(generate(hers, { ctx: base, fixed: ['h-t-weiss'] }).every((o) => !of(o, 'dress')));
+  const fixed = generate(hers, { ctx: base, fixed: ['h-kleid-blumen'] });
+  assert.ok(fixed.length && fixed.every((o) => o.pieces.some((p) => p.id === 'h-kleid-blumen')));
+  assert.ok(rankPartners(hers, hers.filter((p) => ['h-jeans', 'h-t-weiss', 'h-pumps'].includes(p.id)), 'dress', base).every((r) => r.score > 0));
+  const her = (...ids: string[]) => scoreOutfit(ids.map((id) => hers.find((p) => p.id === id)!), base).score;
+  assert.ok(her('h-kleid-blumen', 'h-ballerinas') > her('h-kleid-blumen', 'h-laufschuhe') + 25);
+  assert.ok(her('h-hoodie', 'h-leggings', 'h-sneaker') > her('h-bluse-weiss', 'h-leggings', 'h-pumps') + 25);
+});
+
+test('a kind of wardrobe only gets what belongs there', () => {
+  assert.ok(!suits('herren', 'kleid') && suits('damen', 'kleid') && suits('alle', 'kleid') && !suits('damen', 'badehose') && suits('damen', 'jeans'));
+  const names = (w: typeof hers, fashion?: 'herren' | 'damen') => findGaps(w, { styles: [...styles], fashion }, 60).map((g) => g.piece.type);
+  assert.ok(names(wardrobe).every((t) => suits('herren', t)), 'nobody gets skirts unasked');
+  assert.ok(names(hers.filter((p) => !['bluse', 'pumps', 'kleid'].includes(p.type)), 'damen').some((t) => ['bluse', 'pumps', 'kleid'].includes(t)));
+  const trip = planTrip(hers, { days: 4, tMin: 8, tMax: 15, rain: false, activities: { alltag: 4, ausgehen: 2 }, laundry: false, luggage: 'leicht', base: { styles: [...styles] } });
+  assert.ok(trip.events.every((e) => e.outfit), trip.warnings.join());
+  assert.ok(!trip.pieces.some((p) => p.type === 'kleid' || p.type === 'rock') || trip.essentials.some((e) => e.name === 'Strumpfhosen'));
 });

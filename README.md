@@ -6,6 +6,7 @@ Digitaler Kleiderschrank für den eigenen Server. Fotos rein, Outfits raus.
 - **Heute:** Vorschläge nach Wetter und Anlass, mit Punktzahl und Begründung. Das Outfit passt fürs Zimmer, die Jacke für draußen kommt dazu. Was gestern getragen wurde, rutscht nach hinten.
 - **Hose der Woche:** Wer eine Hose mehrere Tage trägt, merkt sie vor. Die ersten fünf Vorschläge bauen auf ihr auf, danach kommen andere.
 - **Wandern und Sport:** Mit Wanderschuhen, Boots oder jedem Schuh, der „Taugt zum Wandern“ trägt. Sneaker nur, wenn nichts anderes da ist. Merino und Funktionsstoff haben Vorrang vor Baumwolle. Ausgeleierte Teile lassen sich für Sport, Wandern und Zuhause reservieren.
+- **Für mehrere Personen:** Einladen per Link, jeder mit eigenem Schrank. Damenmode, Herrenmode oder beides, auch Kleider und Röcke.
 - **Vorlieben:** Wärmeempfinden, Bügeln, gern oder ungern getragene Arten. Ein Daumen runter fragt nach dem Grund und merkt ihn sich.
 - **Kombinieren:** Teile festhalten, den Rest mischen. Unter jedem Teil steht, wie gut es zu den gewählten passt.
 - **Was fehlt:** Welche Anschaffung die meisten neuen Outfits bringt, und für welche Situation der Schrank zu dünn ist.

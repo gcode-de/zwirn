@@ -11,7 +11,7 @@ export const outfitKey = (ids: string[]) => [...ids].sort().join('+');
 
 type BySlot = Record<Slot, Piece[]>;
 export function bySlot(pieces: Piece[]): BySlot {
-  const out: BySlot = { top: [], mid: [], jacket: [], coat: [], bottom: [], shoes: [], glasses: [], extra: [] };
+  const out: BySlot = { top: [], mid: [], jacket: [], coat: [], dress: [], bottom: [], shoes: [], glasses: [], extra: [] };
   for (const p of pieces) out[info(p).slot].push(p);
   return out;
 }
@@ -23,7 +23,7 @@ const allowed = (p: Piece, ctx: Context) => {
 
 // Knitwear and sweaters work alone; an open cardigan needs something underneath.
 const standsAlone = (t: TypeId) => t !== 'cardigan';
-const goesUnder = (top: TypeId, mid: TypeId) => top !== 'tanktop' && (mid === 'cardigan' ? top !== 'polo' && top !== 'kurzarmhemd' : top === 'hemd' && mid === 'pullover');
+const goesUnder = (top: TypeId, mid: TypeId) => top !== 'tanktop' && (mid === 'cardigan' ? top !== 'polo' && top !== 'kurzarmhemd' : (top === 'hemd' || top === 'bluse') && mid === 'pullover');
 
 export interface GenerateOptions {
   ctx?: Context;
@@ -55,6 +55,7 @@ function slots(wardrobe: Piece[], ctx: Context, fixed: string[]) {
 /** The first thing without which no outfit for this occasion works. */
 export function missingFor(wardrobe: Piece[], ctx: Context): 'Hose' | 'Schuhe' | 'Oberteil' | undefined {
   const s = bySlot(wardrobe.filter((p) => allowed(p, ctx)));
+  if (s.dress.length) return s.shoes.length ? undefined : 'Schuhe';
   return !s.bottom.length ? 'Hose' : !s.shoes.length ? 'Schuhe' : !s.top.length && !s.mid.length ? 'Oberteil' : undefined;
 }
 
@@ -76,7 +77,7 @@ export function uppers(wardrobe: Piece[], { ctx = {}, fixed = [], pair = pairSco
 
   const upper: Piece[][] = [];
   const push = (parts: Piece[]) => {
-    for (const slot of ['top', 'mid', 'jacket', 'coat'] as const) if (lockedSlots.has(slot) && !parts.some((p) => info(p).slot === slot)) return;
+    for (const slot of ['top', 'mid', 'jacket', 'coat', 'dress'] as const) if (lockedSlots.has(slot) && !parts.some((p) => info(p).slot === slot)) return;
     if (must.size || wearable(parts)) upper.push(parts);
   };
   const cores: Piece[][] = [];
@@ -84,6 +85,10 @@ export function uppers(wardrobe: Piece[], { ctx = {}, fixed = [], pair = pairSco
   for (const mid of pick('mid')) {
     if (standsAlone(mid.type)) cores.push([mid]);
     for (const top of pick('top')) if (goesUnder(top.type, mid.type) || (must.has(top.id) && must.has(mid.id))) cores.push([top, mid]);
+  }
+  for (const dress of pick('dress')) {
+    cores.push([dress]);
+    for (const mid of pick('mid')) if (mid.type === 'cardigan') cores.push([dress, mid]);
   }
   const coats = pick('coat'), lockedCoat = lockedSlots.has('coat');
   for (const c of cores) {
@@ -109,16 +114,27 @@ export function generate(wardrobe: Piece[], o: GenerateOptions = {}): Outfit[] {
   if (minScore) upper = upper.filter((parts) => ceiling(parts, 'upper', ctx, pair) >= minScore);
 
   const out: Outfit[] = [];
+  const add = (pieces: Piece[]) => {
+    const score = quickScore(pieces, ctx, pair, minScore);
+    // Thousands of outfits are rated, a handful is shown: reasons wait until somebody asks
+    if (score >= minScore) out.push({ pieces, score, get reasons() { return scoreOutfit(pieces, ctx, pair).reasons; } });
+  };
+  const inDress = upper.filter((parts) => parts.some((p) => info(p).slot === 'dress'));
+  if (inDress.length) {
+    upper = upper.filter((parts) => !inDress.includes(parts));
+    // A dress does without trousers, unless trousers are a must
+    if (!wardrobe.some((p) => must.has(p.id) && info(p).slot === 'bottom')) {
+      for (const shoes of pick('shoes')) for (const parts of inDress) {
+        const dress = parts.find((p) => info(p).slot === 'dress')!;
+        if (pair(dress, shoes).rule >= -0.75 || madeFor(ctx, dress, shoes) || (must.has(dress.id) && must.has(shoes.id))) add([...parts, shoes]);
+      }
+    }
+  }
   for (const bottom of pick('bottom')) {
     for (const shoes of pick('shoes')) {
       if (pair(bottom, shoes).rule < -0.75 && !madeFor(ctx, bottom, shoes) && !(must.has(bottom.id) && must.has(shoes.id))) continue;
       if (minScore && ceiling([bottom, shoes], 'lower', ctx, pair) < minScore) continue;
-      for (const parts of upper) {
-        const pieces = [...parts, bottom, shoes];
-        const score = quickScore(pieces, ctx, pair, minScore);
-        // Thousands of outfits are rated, a handful is shown: reasons wait until somebody asks
-        if (score >= minScore) out.push({ pieces, score, get reasons() { return scoreOutfit(pieces, ctx, pair).reasons; } });
-      }
+      for (const parts of upper) add([...parts, bottom, shoes]);
     }
   }
   return out.sort((a, b) => b.score - a.score);
@@ -127,7 +143,7 @@ export function generate(wardrobe: Piece[], o: GenerateOptions = {}): Outfit[] {
 /** How much warmth the way outside still asks for, with what is already on. */
 const lacking = (pieces: Piece[], ctx: Context) => {
   const tMax = ctx.tMax ?? ctx.tMin ?? 20, tMin = Math.min(ctx.tMin ?? tMax, tMax);
-  return warmthNeed(tMin + (tMax - tMin) / 3 + (ctx.feel ?? 0)) - pieces.reduce((a, p) => a + (['top', 'mid', 'jacket'].includes(info(p).slot) ? warmthOf(p) : 0), 0);
+  return warmthNeed(tMin + (tMax - tMin) / 3 + (ctx.feel ?? 0)) - pieces.reduce((a, p) => a + (['top', 'mid', 'dress', 'jacket'].includes(info(p).slot) ? warmthOf(p) : 0), 0);
 };
 
 /** The coat to grab on the way out, and what even the best one lacks. */
@@ -193,7 +209,9 @@ export function lineup(list: Outfit[], n: number, bottom?: string, own = 5): Out
 /** For every piece of one slot: how good does the best outfit get if it joins the fixed ones? */
 export function rankPartners(wardrobe: Piece[], fixed: Piece[], slot: Slot, ctx: Context = {}): { piece: Piece; score: number }[] {
   const pair = pairScorer(ctx.taste);
-  const others = fixed.filter((p) => info(p).slot !== slot);
+  // A dress takes the place of top and trousers, and the other way round
+  const swaps = (s: Slot) => s === slot || (slot === 'dress' && (s === 'top' || s === 'bottom')) || (s === 'dress' && (slot === 'top' || slot === 'bottom'));
+  const others = fixed.filter((p) => !swaps(info(p).slot));
   return bySlot(wardrobe)[slot]
     .filter((p) => ctx.occasion || !p.active || fixed.includes(p))
     .map((piece) => ({ piece, score: others.length ? quickScore([...others, piece], ctx, pair) : 0 }))
@@ -223,7 +241,7 @@ export function freshen(list: Outfit[], lastWorn: ReadonlyMap<string, { last: st
     for (const p of o.pieces) {
       const slot = info(p).slot, days = age.get(p.id);
       if (days === undefined || days < 1) continue;
-      if (slot === 'top' || slot === 'mid') shift -= days === 1 ? 16 : days === 2 ? 10 : days <= 4 ? 5 : 0;
+      if (slot === 'top' || slot === 'mid' || slot === 'dress') shift -= days === 1 ? 16 : days === 2 ? 10 : days <= 4 ? 5 : 0;
       else if (slot === 'bottom') shift -= days === 1 ? 6 : days === 2 ? 2 : 0;
       if (days > 45 && slot !== 'glasses' && slot !== 'extra') {
         shift += 2;

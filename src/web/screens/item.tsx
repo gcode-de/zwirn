@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Archive, ArchiveRestore, ArrowLeft, Check, Heart, Plus, Link2, RotateCcw, RotateCw, Search, Shuffle, Sparkles, Trash2, Upload, X } from 'lucide-react';
 import type { Attrs, ImageUse, Item } from '../../shared.ts';
 import { toPiece } from '../../shared.ts';
-import { FITS, formalityOf, hikes, info, MATERIALS, needsIron, PATTERNS, rainproof, SLOTS, TYPE_IDS, TYPES, warmthOf, type Fit, type Pattern, type TypeId } from '../../style/catalog.ts';
+import { FITS, formalityOf, hikes, info, MATERIALS, needsIron, PATTERNS, rainproof, SLOTS, slotsFor, suits, TYPE_IDS, TYPES, warmthOf, type Fit, type Pattern, type TypeId } from '../../style/catalog.ts';
 import { colorName, SWATCHES } from '../../style/color.ts';
 import { rankPartners } from '../../style/outfits.ts';
 import { Picture } from '../mat.tsx';
@@ -64,24 +64,24 @@ function Colors({ attrs, change }: { attrs: Attrs; change: ReturnType<typeof use
 const FORMAL = ['Sofa', 'Freizeit', 'Smart Casual', 'Büro', 'Anzug'];
 
 export function Editor({ item, change, more = false }: { item: Item; change: ReturnType<typeof useAttrs>['change']; more?: boolean }) {
-  const a = item.attrs, p = toPiece(item);
+  const a = item.attrs, p = toPiece(item), { fashion } = useData().settings;
   return (
     <div className="editor">
       <Field label="Name">{(id) => <input id={id} value={a.name} maxLength={80} onChange={(e) => change({ name: e.target.value })} />}</Field>
       <Field label="Art" hint={a.unsure ? 'Hier war die Erkennung unsicher.' : undefined}>{(id) => (
         <select id={id} value={a.type} onChange={(e) => change({ type: e.target.value as TypeId, formality: null, warmth: null, rain: null, iron: null, trail: null })}>
-          {SLOTS.map((s) => <optgroup key={s.id} label={s.label}>{TYPE_IDS.filter((t) => TYPES[t].slot === s.id).map((t) => <option key={t} value={t}>{TYPES[t].label}</option>)}</optgroup>)}
+          {slotsFor(fashion).map((s) => ({ ...s, types: TYPE_IDS.filter((t) => TYPES[t].slot === s.id && (suits(fashion, t) || t === a.type)) })).filter((s) => s.types.length).map((s) => <optgroup key={s.id} label={s.label}>{s.types.map((t) => <option key={t} value={t}>{TYPES[t].label}</option>)}</optgroup>)}
         </select>)}
       </Field>
       <Colors attrs={a} change={change} />
       <div className="field"><span className="label">Muster</span><Chips multi label="Muster" value={a.pattern} onChange={(pattern: Pattern) => change({ pattern })} options={Object.entries(PATTERNS).map(([id, label]) => ({ id: id as Pattern, label }))} /></div>
       <Field label="Material">{(id) => <select id={id} value={a.material} onChange={(e) => change({ material: e.target.value })}>{[...new Set([a.material, ...MATERIALS])].map((m) => <option key={m}>{m}</option>)}</select>}</Field>
-      {['top', 'mid', 'jacket', 'bottom'].includes(info(p).slot) && <Toggle label="Nur für Sport, Wandern und Zuhause" checked={!!a.active} onChange={(active) => change({ active })} />}
+      {['top', 'mid', 'jacket', 'dress', 'bottom'].includes(info(p).slot) && <Toggle label="Nur für Sport, Wandern und Zuhause" checked={!!a.active} onChange={(active) => change({ active })} />}
       {more && <>
         <div className="field"><span className="label">Schnitt</span><Chips multi label="Schnitt" value={a.fit} onChange={(fit: Fit) => change({ fit })} options={Object.entries(FITS).map(([id, label]) => ({ id: id as Fit, label }))} /></div>
         <Field label={`Wie schick? ${FORMAL[Math.round(formalityOf(p)) - 1]}`}>{(id) => <input id={id} type="range" className="tape-range" min="1" max="5" step="0.1" value={formalityOf(p)} onChange={(e) => change({ formality: Number(e.target.value) })} />}</Field>
         {!['glasses'].includes(info(p).slot) && <Field label={`Wie warm? ${warmthOf(p) < 1.5 ? 'luftig' : warmthOf(p) < 3 ? 'normal' : warmthOf(p) < 5 ? 'warm' : 'sehr warm'}`}>{(id) => <input id={id} type="range" className="tape-range" min="0" max="8" step="0.2" value={warmthOf(p)} onChange={(e) => change({ warmth: Number(e.target.value) })} />}</Field>}
-        {['top', 'jacket', 'bottom'].includes(info(p).slot) && <Toggle label="Muss gebügelt werden" checked={needsIron(p)} onChange={(iron) => change({ iron })} />}
+        {['top', 'jacket', 'dress', 'bottom'].includes(info(p).slot) && <Toggle label="Muss gebügelt werden" checked={needsIron(p)} onChange={(iron) => change({ iron })} />}
         {['coat', 'jacket', 'shoes'].includes(info(p).slot) && <Toggle label="Hält Regen ab" checked={rainproof(p)} onChange={(rain) => change({ rain })} />}
         {info(p).slot === 'shoes' && <Toggle label="Taugt zum Wandern" checked={hikes(p)} onChange={(trail) => change({ trail })} />}
         <div className="pair">
@@ -186,7 +186,7 @@ function ItemView({ item }: { item: Item }) {
         <div className="stage-side">
           <p className="facts">{facts.join('. ')}</p>
           <div className="actions"><Button kind="primary" icon={<Shuffle />} onClick={() => go(`kombinieren/${item.id}`)}>Outfit damit bauen</Button>
-            {slot === 'bottom' && item.status === 'active' && <Button icon={<Check />} aria-pressed={on} onClick={() => { void wearTrousers(on ? undefined : item.id); if (!on) toast('Gemerkt, die Vorschläge bauen jetzt darauf auf'); }}>Trage ich gerade</Button>}
+            {slot === 'bottom' && item.attrs.type !== 'rock' && item.status === 'active' && <Button icon={<Check />} aria-pressed={on} onClick={() => { void wearTrousers(on ? undefined : item.id); if (!on) toast('Gemerkt, die Vorschläge bauen jetzt darauf auf'); }}>Trage ich gerade</Button>}
           </div>
           <Editor item={item} change={change} more />
           <div className="row row-end">

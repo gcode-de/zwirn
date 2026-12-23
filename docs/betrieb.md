@@ -61,6 +61,14 @@ systemctl start zwirn
 
 Zurückspielen: Dienst stoppen, `podman volume import zwirn-data datei.tar`, Dienst starten.
 
+## Weitere Personen
+
+Unter „Einstellungen, Personen“ erstellst du Einladungslinks. Ein Link gilt 14 Tage und für ein Konto. Dort vergibst du auch Links für ein neues Passwort und löschst Konten samt Bildern. Verwalten darf nur das zuerst angelegte Konto.
+
+Hast du dessen Passwort vergessen: `podman exec zwirn node src/server/add-user.ts <name>` nennt ein Einmalpasswort.
+
+`ZWIRN_AI_KEY` gilt für alle Konten, auch für eingeladene. Ein in der App eingetragener Schlüssel gilt nur für das eigene Konto.
+
 ## Einstellungen
 
 | Variable | Standard | Bedeutung |

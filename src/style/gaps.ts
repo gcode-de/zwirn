@@ -1,5 +1,5 @@
 // Finds what is missing: which purchase would open the most new good outfits, and where.
-import { info, needsIron, type Fit, type Pattern, type Piece, type StyleTag, type TypeId } from './catalog.ts';
+import { info, needsIron, suits, type Fit, type Pattern, type Piece, type StyleTag, type TypeId } from './catalog.ts';
 import { colorDistance, SWATCHES, type ColorName } from './color.ts';
 import { generate, GOOD, outfitKey, uppers, type GenerateOptions } from './outfits.ts';
 import { pairScorer, type Context, type OccasionId } from './score.ts';
@@ -17,7 +17,7 @@ export const SITUATIONS: Situation[] = [
   { id: 'winter-schick', label: 'Schicker Winterabend', ctx: { occasion: 'ausgehen', tMin: -1, tMax: 4 } },
 ];
 
-interface Idea { type: TypeId; color: ColorName; name: string; material: string; styles: StyleTag[]; hex?: string; pattern?: Pattern; fit?: Fit }
+interface Idea { type: TypeId; color: ColorName; name: string; material: string; styles: StyleTag[]; hex?: string; pattern?: Pattern; fit?: Fit; only?: 'damen' }
 
 const idea = (type: TypeId, color: ColorName, name: string, material: string, styles: StyleTag[], extra: Partial<Idea> = {}): Idea => ({ type, color, name, material, styles, ...extra });
 
@@ -68,6 +68,21 @@ const IDEAS: Idea[] = [
   idea('schnuerschuhe', 'braun', 'Braune Derbys', 'Leder', ['smart', 'business']),
   idea('boots', 'braun', 'Braune Chelsea Boots', 'Leder', ['casual', 'smart']),
   idea('boots', 'schwarz', 'Schwarze Boots', 'Leder', ['casual', 'smart']),
+  idea('bluse', 'weiß', 'Weiße Bluse', 'Baumwolle', ['smart', 'business']),
+  idea('bluse', 'hellblau', 'Hellblaue Bluse', 'Baumwolle', ['smart', 'business']),
+  idea('traegertop', 'weiß', 'Weißes Top', 'Baumwolle', ['casual', 'smart']),
+  idea('traegertop', 'schwarz', 'Schwarzes Top', 'Baumwolle', ['casual', 'smart']),
+  idea('blazer', 'navy', 'Navyfarbener Blazer', 'Wolle', ['smart', 'business']),
+  idea('blazer', 'beige', 'Beiger Blazer', 'Leinen', ['smart', 'business']),
+  idea('kleid', 'schwarz', 'Schlichtes schwarzes Kleid', 'Synthetik', ['smart', 'business']),
+  idea('kleid', 'navy', 'Navyfarbenes Hemdblusenkleid', 'Baumwolle', ['casual', 'smart']),
+  idea('kleid', 'beige', 'Leichtes Sommerkleid', 'Leinen', ['casual']),
+  idea('rock', 'schwarz', 'Schwarzer Midirock', 'Synthetik', ['smart', 'business']),
+  idea('rock', 'blau', 'Jeansrock', 'Denim', ['casual'], { hex: '#5a7ba6' }),
+  idea('pumps', 'schwarz', 'Schwarze Pumps', 'Leder', ['smart', 'business']),
+  idea('ballerinas', 'beige', 'Beige Ballerinas', 'Leder', ['casual', 'smart']),
+  idea('stiefel', 'braun', 'Braune Stiefel', 'Leder', ['casual', 'smart']),
+  idea('sandalen', 'braun', 'Braune Ledersandalen', 'Leder', ['casual'], { only: 'damen' }),
 ];
 
 export interface Coverage { situation: Situation; count: number }
@@ -136,6 +151,7 @@ export function tryIdeas(wardrobe: Piece[], base: Context, now: Coverage[], part
   for (const [i, it] of IDEAS.entries()) {
     if (i % parts !== part) continue;
     if (styles && !it.styles.some((s) => styles.includes(s))) continue;
+    if (!suits(base.fashion ?? 'herren', it.type) || (it.only && !['damen', 'alle'].includes(base.fashion ?? ''))) continue;
     const hex = it.hex ?? SWATCHES[it.color];
     const owned = wardrobe.some((p) => p.type === it.type && p.colors[0] && colorDistance(p.colors[0].hex, hex) < 0.13);
     if (owned) continue;

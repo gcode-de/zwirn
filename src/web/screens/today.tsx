@@ -30,7 +30,7 @@ export async function rate(ids: string[], value: 1 | -1 | 0) {
 /** A name a person would give: the two pieces that define the look. */
 export function nameFor(items: Item[]): string {
   const of = (s: string) => items.find((i) => TYPES[i.attrs.type].slot === s)?.attrs.name;
-  return [of('jacket') ?? of('mid') ?? of('top'), of('bottom')].filter(Boolean).join(' und ') || 'Outfit';
+  return [of('jacket') ?? of('mid') ?? of('top') ?? of('dress'), of('bottom') ?? (of('jacket') || of('mid') ? of('dress') : undefined)].filter(Boolean).join(' und ') || 'Outfit';
 }
 export async function saveOutfit(items: Item[]) {
   const o = await attempt(() => api.saveOutfit(nameFor(items), items.map((i) => i.id)));
@@ -42,7 +42,7 @@ export async function saveOutfit(items: Item[]) {
 /** Turns a dislike into a preference, right where it comes up. */
 function Why({ items, onDone }: { items: Item[]; onDone: () => void }) {
   const s = getData().settings;
-  const types = [...new Set(items.filter((i) => ['jacket', 'mid', 'top', 'bottom', 'shoes'].includes(TYPES[i.attrs.type].slot)).map((i) => i.attrs.type))].filter((t) => !s.prefs[t]);
+  const types = [...new Set(items.filter((i) => ['jacket', 'mid', 'top', 'dress', 'bottom', 'shoes'].includes(TYPES[i.attrs.type].slot)).map((i) => i.attrs.type))].filter((t) => !s.prefs[t]);
   const options: { id: string; label: string; patch: Parameters<typeof saveSettings>[0] }[] = [
     ...(s.feel < 7 ? [{ id: 'warm', label: 'Zu warm', patch: { feel: Math.min(FEEL.max, s.feel < 0 ? 0 : s.feel < 4 ? 4 : 7) } }] : []),
     ...(s.feel > -4 ? [{ id: 'kalt', label: 'Zu kalt', patch: { feel: Math.max(FEEL.min, s.feel > 4 ? 4 : s.feel > 0 ? 0 : -4) } }] : []),
@@ -95,7 +95,7 @@ export function Today() {
       <Page title={title}>
         <Empty title={inbox ? `${inbox} ${inbox === 1 ? 'Teil wartet' : 'Teile warten'} auf dich` : 'Dein Schrank ist noch leer'}
           action={<a className="btn btn-primary" href={inbox ? '#/pruefen' : '#/aufnehmen'}>{inbox ? 'Jetzt prüfen' : 'Erste Teile aufnehmen'}</a>}>
-          {inbox ? 'Bestätige kurz, was erkannt wurde. Danach schlägt dir Zwirn Outfits vor.' : 'Fotografier ein paar Oberteile, zwei Hosen und ein Paar Schuhe. Mehr braucht es nicht für die ersten Vorschläge.'}
+          {inbox ? 'Bestätige kurz, was erkannt wurde. Danach schlägt dir Zwirn Outfits vor.' : `Fotografier ein paar Oberteile, zwei Hosen und ein Paar Schuhe.${data.settings.fashion === 'herren' ? '' : ' Oder ein Kleid und Schuhe.'} Mehr braucht es nicht für die ersten Vorschläge.`}
         </Empty>
       </Page>
     );

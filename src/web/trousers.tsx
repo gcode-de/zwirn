@@ -7,7 +7,7 @@ import { Picture } from './mat.tsx';
 import { getData, isoDate, saveSettings, useData, wearStats } from './state.ts';
 import { Button, Dialog } from './ui.tsx';
 
-const isBottom = (i: Item) => i.status === 'active' && TYPES[i.attrs.type].slot === 'bottom';
+const isBottom = (i: Item) => i.status === 'active' && TYPES[i.attrs.type].slot === 'bottom' && i.attrs.type !== 'rock';
 export const wearing = (d: State) => d.items.find((i) => i.id === d.settings.trousers?.id && isBottom(i));
 
 export const wearTrousers = (id?: string) => saveSettings({ trousers: id ? { id, since: isoDate() } : null });
