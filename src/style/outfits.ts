@@ -18,7 +18,7 @@ export function bySlot(pieces: Piece[]): BySlot {
 
 const allowed = (p: Piece, ctx: Context) => {
   if (ctx.prefs?.[p.type] === 'nie') return false;
-  return !ctx.occasion || belongs(ctx.occasion, p);
+  return ctx.occasion ? belongs(ctx.occasion, p) : !p.active;
 };
 
 // Knitwear and sweaters work alone; an open cardigan needs something underneath.
@@ -50,6 +50,12 @@ function slots(wardrobe: Piece[], ctx: Context, fixed: string[]) {
     return gear.length ? gear : s[slot];
   };
   return { must, core, pick };
+}
+
+/** The first thing without which no outfit for this occasion works. */
+export function missingFor(wardrobe: Piece[], ctx: Context): 'Hose' | 'Schuhe' | 'Oberteil' | undefined {
+  const s = bySlot(wardrobe.filter((p) => allowed(p, ctx)));
+  return !s.bottom.length ? 'Hose' : !s.shoes.length ? 'Schuhe' : !s.top.length && !s.mid.length ? 'Oberteil' : undefined;
 }
 
 /** What can be worn above the belt, the best combinations first when there are more than `stacks`. */
@@ -189,6 +195,7 @@ export function rankPartners(wardrobe: Piece[], fixed: Piece[], slot: Slot, ctx:
   const pair = pairScorer(ctx.taste);
   const others = fixed.filter((p) => info(p).slot !== slot);
   return bySlot(wardrobe)[slot]
+    .filter((p) => ctx.occasion || !p.active || fixed.includes(p))
     .map((piece) => ({ piece, score: others.length ? quickScore([...others, piece], ctx, pair) : 0 }))
     .sort((a, b) => b.score - a.score);
 }

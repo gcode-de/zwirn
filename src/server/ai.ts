@@ -60,6 +60,7 @@ const DESCRIBE = `Du katalogisierst Kleidung für einen digitalen Kleiderschrank
 - brand: Marke nur, wenn sie lesbar oder am Logo eindeutig ist, sonst leer.
 - colors: ein bis drei Hauptfarben als Hex-Wert mit Flächenanteil. Gib die echte Stofffarbe bei neutralem Tageslicht an, rechne Schatten, Farbstich und Untergrund heraus. Größte Fläche zuerst.
 - pattern: uni, wenn höchstens ein kleines Logo zu sehen ist. print bei großem Aufdruck. meliert bei Melange.
+- material: Merino oder Funktionsstoff nur, wenn Glanz, Struktur, Etikett oder Marke dafür sprechen (etwa Icebreaker, Smartwool, Odlo).
 - formality: 1 = Sport und Sofa, 2 = Freizeit, 3 = Smart Casual, 4 = Büro mit Sakko, 5 = Anzug. Eine Nachkommastelle ist erlaubt.`;
 
 export async function describe(key: string, photo: Buffer, hint?: string): Promise<Described> {

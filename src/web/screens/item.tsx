@@ -75,9 +75,10 @@ export function Editor({ item, change, more = false }: { item: Item; change: Ret
       </Field>
       <Colors attrs={a} change={change} />
       <div className="field"><span className="label">Muster</span><Chips multi label="Muster" value={a.pattern} onChange={(pattern: Pattern) => change({ pattern })} options={Object.entries(PATTERNS).map(([id, label]) => ({ id: id as Pattern, label }))} /></div>
+      <Field label="Material">{(id) => <select id={id} value={a.material} onChange={(e) => change({ material: e.target.value })}>{[...new Set([a.material, ...MATERIALS])].map((m) => <option key={m}>{m}</option>)}</select>}</Field>
+      {['top', 'mid', 'jacket', 'bottom'].includes(info(p).slot) && <Toggle label="Nur für Sport, Wandern und Zuhause" checked={!!a.active} onChange={(active) => change({ active })} />}
       {more && <>
         <div className="field"><span className="label">Schnitt</span><Chips multi label="Schnitt" value={a.fit} onChange={(fit: Fit) => change({ fit })} options={Object.entries(FITS).map(([id, label]) => ({ id: id as Fit, label }))} /></div>
-        <Field label="Material">{(id) => <select id={id} value={a.material} onChange={(e) => change({ material: e.target.value })}>{[...new Set([a.material, ...MATERIALS])].map((m) => <option key={m}>{m}</option>)}</select>}</Field>
         <Field label={`Wie schick? ${FORMAL[Math.round(formalityOf(p)) - 1]}`}>{(id) => <input id={id} type="range" className="tape-range" min="1" max="5" step="0.1" value={formalityOf(p)} onChange={(e) => change({ formality: Number(e.target.value) })} />}</Field>
         {!['glasses'].includes(info(p).slot) && <Field label={`Wie warm? ${warmthOf(p) < 1.5 ? 'luftig' : warmthOf(p) < 3 ? 'normal' : warmthOf(p) < 5 ? 'warm' : 'sehr warm'}`}>{(id) => <input id={id} type="range" className="tape-range" min="0" max="8" step="0.2" value={warmthOf(p)} onChange={(e) => change({ warmth: Number(e.target.value) })} />}</Field>}
         {['top', 'jacket', 'bottom'].includes(info(p).slot) && <Toggle label="Muss gebügelt werden" checked={needsIron(p)} onChange={(iron) => change({ iron })} />}

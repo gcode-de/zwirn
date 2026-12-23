@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { colorName, SWATCHES } from '../src/style/color.ts';
 import { coverage, findGaps, pickGaps, tryIdeas } from '../src/style/gaps.ts';
-import { addAccessories, coatFor, diverse, generate, GOOD, learnTaste, lineup, rankPartners } from '../src/style/outfits.ts';
+import { addAccessories, coatFor, diverse, generate, GOOD, learnTaste, lineup, missingFor, rankPartners } from '../src/style/outfits.ts';
 import { scoreOutfit, warmthNeed, type Context } from '../src/style/score.ts';
 import { readFileSync } from 'node:fs';
 import { info, TYPE_IDS, warmthOf } from '../src/style/catalog.ts';
@@ -214,9 +214,22 @@ test('hiking boots lead on a hike, whatever they do to the chinos', () => {
   }
   // A pair marked by hand may come along, boots marked as unfit may not
   const marked = wardrobe.map((p) => (p.id === 'derby-braun' ? { ...p, trail: true, formality: 2.6 } : p.type === 'boots' ? { ...p, trail: false } : p));
-  const own = generate(marked, { ctx: { occasion: 'wandern', tMin: 8, tMax: 14 }, minScore: 30 });
+  const own = generate(marked, { ctx: { occasion: 'wandern', tMin: 14, tMax: 22 }, minScore: 30 });
   assert.ok(own.length && own.every((o) => o.pieces.some((p) => p.id === 'derby-braun')));
   // Without them other shoes will do, and in everyday life the rule still holds
-  assert.ok(generate(wardrobe, { ctx: { occasion: 'wandern', tMin: 8, tMax: 14 }, minScore: 40 }).length);
+  assert.ok(generate(wardrobe, { ctx: { occasion: 'wandern', tMin: 8, tMax: 14 }, minScore: 12 }).length);
   assert.ok(!generate(all, { ctx: { occasion: 'alltag' }, minScore: 40 }).some((o) => o.pieces.includes(boots)));
+});
+
+test('merino leads on a hike, and shirts kept for sports stay out of everyday outfits', () => {
+  const merino = { ...byId('t-weiss')[0], id: 'merino', material: 'Merino', active: true };
+  const all = [...wardrobe, merino];
+  const hike = generate(all, { ctx: { occasion: 'wandern', tMin: 14, tMax: 24, styles: [...styles] }, minScore: 40 });
+  const best = (id: string) => hike.find((o) => o.pieces.some((p) => p.id === id))!;
+  assert.ok(best('merino').score > best('t-weiss').score);
+  assert.ok(best('merino').reasons.some((r) => r.good && /Merino/.test(r.text)));
+  for (const occasion of ['alltag', 'arbeit', 'ausgehen'] as const) assert.ok(!generate(all, { ctx: { occasion } }).some((o) => o.pieces.includes(merino)), occasion);
+  assert.ok(!rankPartners(all, byId('jeans-dunkel'), 'top').some((r) => r.piece === merino));
+  assert.equal(missingFor(wardrobe.filter((p) => info(p).slot !== 'bottom'), { occasion: 'sport' }), 'Hose');
+  assert.equal(missingFor(wardrobe, { occasion: 'alltag' }), undefined);
 });

@@ -3,7 +3,8 @@ import { Bookmark, Check, ChevronLeft, ChevronRight, Settings, Shuffle, ThumbsDo
 import type { Item } from '../../shared.ts';
 import { FEEL } from '../../shared.ts';
 import { needsIron, TYPES, type TypeId } from '../../style/catalog.ts';
-import { addAccessories, coatFor, freshen, generate, lineup, outfitKey, type Outfit } from '../../style/outfits.ts';
+import { addAccessories, coatFor, freshen, generate, lineup, missingFor, outfitKey, type Outfit } from '../../style/outfits.ts';
+import { OCCASIONS } from '../../style/score.ts';
 import { ConditionsBar, useConditions } from '../conditions.tsx';
 import { TrousersBar, wearing } from '../trousers.tsx';
 import { Mat } from '../mat.tsx';
@@ -71,7 +72,8 @@ export function Today() {
   const key = JSON.stringify([c.cond, wardrobe.length, bottom, { ...data.settings, place: 0, tuned: 0, trousers: 0 }]);
   const list = useMemo<Outfit[]>(() => {
     const ctx = { ...c.ctx, taste };
-    const all = generate(wardrobe, { ctx, minScore: 40 });
+    // A mediocre outfit beats an empty page
+    const good = generate(wardrobe, { ctx, minScore: 40 }), all = good.length ? good : generate(wardrobe, { ctx, minScore: 12 });
     const mine = bottom ? all.filter((o) => o.pieces.some((p) => p.id === bottom)).slice(0, 1500) : [];
     const past = new Map([...wearStats(data.wears)].filter(([, w]) => w.last !== today));
     return lineup(freshen([...new Set([...mine, ...all.slice(0, 3000)])], past, today), 12, bottom).map((o) => addAccessories(o, wardrobe, ctx));
@@ -98,6 +100,7 @@ export function Today() {
       </Page>
     );
   }
+  const missing = !o && missingFor(wardrobe, c.ctx);
   const lacks = o && coatFor(o.pieces.filter((p) => TYPES[p.type].slot !== 'coat'), wardrobe, c.ctx).lacks;
   const items = o ? o.pieces.map((p) => map.get(p.id)!).filter(Boolean) : [];
   const ids = items.map((x) => x.id);
@@ -111,7 +114,7 @@ export function Today() {
         <div className="stage-mat" onPointerDown={(e) => { if (e.pointerType === 'touch') swipe.current = e.clientX; }}
           onPointerUp={(e) => { const dx = e.clientX - (swipe.current ?? e.clientX); swipe.current = undefined; if (Math.abs(dx) > 45 && list.length > 1) step(dx < 0 ? 1 : -1); }}>
           <Mat items={items} onPick={(x) => go(`teil/${x.id}`)}>
-            {!o && <Empty title="Dafür fehlt dir noch etwas" action={<a className="btn btn-primary" href="#/luecken">Zeig mir, was fehlt</a>}>Kein Outfit passt zu diesem Anlass und Wetter.</Empty>}
+            {!o && <Empty title="Dafür fehlt dir noch etwas" action={<a className="btn btn-primary" href="#/luecken">Zeig mir, was fehlt</a>}>{missing ? `Für „${OCCASIONS[c.cond.occasion].label}“ hast du noch ${missing === 'Hose' ? 'keine passende Hose' : missing === 'Schuhe' ? 'keine passenden Schuhe' : 'kein passendes Oberteil'} im Schrank.` : 'Kein Outfit passt zu diesem Anlass und Wetter.'}</Empty>}
           </Mat>
           {list.length > 1 && (
             <div className="stage-nav">

@@ -95,7 +95,7 @@ export const PATTERNS: Record<Pattern, string> = {
   uni: 'einfarbig', gestreift: 'gestreift', kariert: 'kariert', print: 'Print', gemustert: 'gemustert', meliert: 'meliert',
 };
 export const FITS: Record<Fit, string> = { schmal: 'schmal', normal: 'normal', weit: 'weit' };
-export const MATERIALS = ['Baumwolle', 'Denim', 'Leinen', 'Wolle', 'Strick', 'Leder', 'Wildleder', 'Canvas', 'Synthetik', 'Cord', 'Fleece', 'Mischgewebe'] as const;
+export const MATERIALS = ['Baumwolle', 'Denim', 'Leinen', 'Wolle', 'Merino', 'Funktionsstoff', 'Strick', 'Leder', 'Wildleder', 'Canvas', 'Synthetik', 'Cord', 'Fleece', 'Mischgewebe'] as const;
 
 export interface ItemColor { hex: string; share: number }
 
@@ -115,6 +115,8 @@ export interface Piece {
   iron?: boolean;
   /** Shoes with enough grip for a hike, set by hand */
   trail?: boolean;
+  /** Kept for sports, hikes and the sofa, too worn or too sporty for the rest */
+  active?: boolean;
   favorite?: boolean;
 }
 
@@ -123,5 +125,7 @@ export const formalityOf = (p: Piece) => p.formality ?? TYPES[p.type].formality;
 export const warmthOf = (p: Piece) => p.warmth ?? TYPES[p.type].warmth;
 /** Good enough underfoot for a hike */
 export const hikes = (p: Piece) => p.trail ?? (p.type === 'wanderschuhe' || p.type === 'boots');
+/** Fabric that dries fast or warms when damp */
+export const performs = (p: Piece) => ['Merino', 'Wolle', 'Funktionsstoff', 'Synthetik', 'Fleece'].includes(p.material);
 export const needsIron = (p: Piece) => p.iron ?? (p.type === 'hemd' || p.type === 'kurzarmhemd');
 export const rainproof = (p: Piece) => p.rain ?? info(p).rain ?? false;

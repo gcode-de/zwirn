@@ -78,7 +78,7 @@ export const me = (d: State) => personal(d.settings, taste(d.ratings));
 /** Changes when anything does that `me` depends on. */
 export const meKey = (d: State) => JSON.stringify([d.settings.styles, d.settings.feel, d.settings.inside, d.settings.noIron, d.settings.prefs, d.ratings.length]);
 /** Everything about the wardrobe that can change a rating. */
-export const wardrobeKey = memo((items: Item[]) => JSON.stringify(activeItems(items).map((i) => [i.id, i.attrs.type, i.attrs.colors[0]?.hex, i.attrs.formality, i.attrs.warmth, i.attrs.pattern, i.attrs.rain, i.attrs.iron, i.attrs.trail, i.attrs.favorite])));
+export const wardrobeKey = memo((items: Item[]) => JSON.stringify(activeItems(items).map((i) => [i.id, i.attrs.type, i.attrs.colors[0]?.hex, i.attrs.formality, i.attrs.warmth, i.attrs.pattern, i.attrs.rain, i.attrs.iron, i.attrs.trail, i.attrs.active, i.attrs.material, i.attrs.favorite])));
 export async function saveSettings(p: Parameters<Api['settings']>[0]) {
   const before = getData().settings;
   update((d) => ({ settings: { ...d.settings, ...(p as object) } }));

@@ -122,7 +122,7 @@ export function patchAttrs(old: Attrs, patch: unknown): Attrs {
     if (p[k] === null) delete a[k];
     else { const v = num(p[k], min, max); if (v !== undefined) a[k] = v; }
   }
-  for (const k of ['favorite', 'rain', 'iron', 'trail'] as const) {
+  for (const k of ['favorite', 'rain', 'iron', 'trail', 'active'] as const) {
     if (p[k] === null) delete a[k];
     else if (typeof p[k] === 'boolean') a[k] = p[k];
   }
