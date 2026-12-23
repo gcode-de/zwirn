@@ -27,6 +27,9 @@ const toItem = (r: Row): Item => ({
 export class Store {
   /** Running jobs per kind */
   private running = { process: new Set<number>(), studio: new Set<number>() };
+  /** When each person last had a picture done */
+  private served = new Map<string, number>();
+  private turns = 0;
   private db: Db;
   private vision: Eyes;
   private root: string;
@@ -97,6 +100,12 @@ export class Store {
     if (!this.db.run('DELETE FROM items WHERE id = ? AND user_id = ?', id, userId)) return false;
     await rm(this.dir(userId, id), { recursive: true, force: true });
     return true;
+  }
+
+  /** Everything of one person: rows, pictures, waiting jobs. */
+  async removeUser(userId: string) {
+    this.db.run('DELETE FROM users WHERE id = ?', userId);
+    await rm(join(this.root, userId), { recursive: true, force: true });
   }
 
   enqueue(userId: string, id: string, kind: 'process' | 'studio') {
@@ -173,8 +182,12 @@ export class Store {
   private async lane(kind: 'process' | 'studio') {
     const running = this.running[kind];
     while (running.size < (kind === 'process' ? 1 : 3)) {
-      const job = this.db.all<{ id: number; item_id: string; user_id: string; attempts: number }>('SELECT * FROM jobs WHERE kind = ? ORDER BY id LIMIT 4', kind).find((j) => !running.has(j.id));
+      // Whoever waited longest goes first, so seventy photos of one person do not block everybody else
+      const turn = (j: { user_id: string }) => this.served.get(j.user_id) ?? 0;
+      const job = this.db.all<{ id: number; item_id: string; user_id: string; attempts: number }>('SELECT * FROM jobs WHERE kind = ? ORDER BY id', kind)
+        .filter((j) => !running.has(j.id)).sort((a, b) => turn(a) - turn(b) || a.id - b.id)[0];
       if (!job) return;
+      this.served.set(job.user_id, ++this.turns);
       running.add(job.id);
       const item = this.get(job.user_id, job.item_id);
       // Counted first: a job that takes the process down must not do so for ever
@@ -192,6 +205,8 @@ export class Store {
       } finally {
         this.db.run('DELETE FROM jobs WHERE id = ?', job.id);
         running.delete(job.id);
+        // The account may have been deleted while its picture was in the works
+        if (!this.db.get('SELECT 1 FROM users WHERE id = ?', job.user_id)) await rm(join(this.root, job.user_id), { recursive: true, force: true });
       }
     }
   }

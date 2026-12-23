@@ -9,6 +9,7 @@ import { Combine } from './screens/combine.tsx';
 import { Gaps } from './screens/gaps.tsx';
 import { ItemPage } from './screens/item.tsx';
 import { Outfits } from './screens/outfits.tsx';
+import { Join, People } from './screens/people.tsx';
 import { Pictures } from './screens/pictures.tsx';
 import { Preferences } from './screens/preferences.tsx';
 import { PasswordForm, Settings } from './screens/settings.tsx';
@@ -24,7 +25,7 @@ const NAV = [
   { to: 'outfits', label: 'Outfits', icon: Bookmark },
   { to: 'luecken', label: 'Was fehlt', icon: ShoppingBag },
   { to: 'reisen', label: 'Reisen', icon: Luggage, bar: true, also: ['reise'] },
-  { to: 'einstellungen', label: 'Einstellungen', icon: Cog, also: ['vorlieben', 'bilder'] },
+  { to: 'einstellungen', label: 'Einstellungen', icon: Cog, also: ['vorlieben', 'bilder', 'personen'] },
 ];
 
 function Shell() {
@@ -35,7 +36,7 @@ function Shell() {
   const current = (n: (typeof NAV)[number]) => (n.to === page || n.also?.includes(page) ? 'page' : undefined);
   const screen = {
     heute: () => <Today />, schrank: () => <Closet />, teil: () => <ItemPage id={arg} />, aufnehmen: () => <Capture />, pruefen: () => <Review id={arg || undefined} />,
-    kombinieren: () => <Combine key={arg} start={arg ? arg.split('+') : []} />, outfits: () => <Outfits />, luecken: () => <Gaps />, reisen: () => <Trips />, reise: () => <TripPage key={arg} id={arg} />, einstellungen: () => <Settings />, vorlieben: () => <Preferences />, bilder: () => <Pictures />,
+    kombinieren: () => <Combine key={arg} start={arg ? arg.split('+') : []} />, outfits: () => <Outfits />, luecken: () => <Gaps />, reisen: () => <Trips />, reise: () => <TripPage key={arg} id={arg} />, einstellungen: () => <Settings />, vorlieben: () => <Preferences />, bilder: () => <Pictures />, personen: () => <People />,
   }[page] ?? (() => <Today />);
   const sub = page === 'schrank' || page === 'luecken' ? [['schrank', 'Alle Teile'], ['luecken', 'Was fehlt']] : page === 'kombinieren' || page === 'outfits' ? [['kombinieren', 'Kombinieren'], ['outfits', 'Gespeichert']] : undefined;
   return (
@@ -82,6 +83,8 @@ function Login() {
 
 function App() {
   const { phase, data, toast } = useUi();
+  const invite = useRoute().match(/^einladung\/([\w-]+)$/)?.[1];
+  if (invite) return <Join key={invite} token={invite} />;
   return <>
     {phase === 'loading' && <main className="gate" aria-busy="true"><img src="./icon.svg" alt="" width="56" height="56" /></main>}
     {phase === 'offline' && <main className="gate"><h1>Keine Verbindung</h1><p>Der Server ist gerade nicht erreichbar.</p><Button kind="primary" onClick={() => void load()}>Noch einmal versuchen</Button></main>}

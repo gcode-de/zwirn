@@ -18,7 +18,7 @@ export const sha256 = (s: string) => createHash('sha256').update(s).digest('hex'
 export const SESSION_DAYS = 90;
 export const COOKIE = 'zwirn_session';
 
-export interface User { id: string; name: string; must_change: number; settings: string; ai_key: string | null }
+export interface User { id: string; name: string; must_change: number; settings: string; ai_key: string | null; admin: number }
 
 export async function createUser(db: Db, name: string, password: string, mustChange = false): Promise<string> {
   const id = randomUUID();
@@ -30,7 +30,8 @@ export async function createUser(db: Db, name: string, password: string, mustCha
 export async function bootstrap(db: Db, name: string, password: string | undefined, log: (msg: string) => void) {
   if (db.get('SELECT 1 FROM users')) return;
   const pw = password ?? randomBytes(9).toString('base64url');
-  await createUser(db, name, pw, !password);
+  const id = await createUser(db, name, pw, !password);
+  db.run('UPDATE users SET admin = 1 WHERE id = ?', id);
   if (!password) log(`Erster Start. Anmeldung mit Benutzer "${name}" und Einmalpasswort "${pw}". Danach vergibst du ein eigenes.`);
 }
 

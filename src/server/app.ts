@@ -4,7 +4,8 @@ import fastifyCookie from '@fastify/cookie';
 import fastifyMultipart from '@fastify/multipart';
 import fastifyStatic from '@fastify/static';
 import fastify, { type FastifyReply, type FastifyRequest } from 'fastify';
-import { cleanIds, cleanTrip, DEFAULT_SETTINGS, patchSettings, type ImageUse, type Settings, type State } from '../shared.ts';
+import { cleanIds, cleanTrip, DEFAULT_SETTINGS, patchSettings, type ImageUse, type InviteInfo, type Settings, type State } from '../shared.ts';
+import { accounts, createLink, findLink, redeem } from './accounts.ts';
 import { AiError } from './ai.ts';
 import { checkPassword, COOKIE, hashPassword, login, LoginGuard, SESSION_DAYS, sha256, startSession, userByApiToken, userBySession, type User } from './auth.ts';
 import { config } from './config.ts';
@@ -69,6 +70,25 @@ export async function buildApp(db: Db, store: Store, opts: { webDir?: string; lo
     return { ok: true };
   });
 
+  // ---------- Links for new accounts and new passwords ----------
+
+  app.post<{ Body: { token?: unknown } }>('/api/invite', async (req, reply) => {
+    if (!sameSite(req)) return deny(reply);
+    if (guard.blocked(req.ip)) return reply.code(429).send({ error: 'Zu viele Versuche. Warte eine Viertelstunde.' });
+    const link = findLink(db, req.body?.token);
+    if (!link) { guard.fail(req.ip); return reply.code(404).send({ error: 'Dieser Link gilt nicht mehr. Lass dir einen neuen schicken.' }); }
+    const host = db.get<{ name: string }>('SELECT name FROM users WHERE id = (SELECT created_by FROM invites WHERE id = ?)', link.id)!.name;
+    return { ...(link.name && { name: link.name }), host, sharedAi: !!config.ai.key } satisfies InviteInfo;
+  });
+  app.post<{ Body: { token?: unknown; name?: unknown; password?: unknown; fashion?: unknown } }>('/api/join', async (req, reply) => {
+    if (!sameSite(req)) return deny(reply);
+    if (guard.blocked(req.ip)) return reply.code(429).send({ error: 'Zu viele Versuche. Warte eine Viertelstunde.' });
+    const { token, name, password, fashion } = req.body ?? {};
+    if (!findLink(db, token)) guard.fail(req.ip);
+    setCookie(req, reply, startSession(db, await redeem(db, String(token), { name, password, settings: JSON.stringify({ fashion: patchSettings(DEFAULT_SETTINGS, { fashion }).fashion }) })));
+    return { ok: true };
+  });
+
   await app.register(async (api) => {
     api.addHook('onRequest', async (req, reply) => {
       const bearer = req.headers.authorization?.match(/^Bearer (.+)$/i)?.[1];
@@ -94,7 +114,7 @@ export async function buildApp(db: Db, store: Store, opts: { webDir?: string; lo
     api.get('/api/state', async (req): Promise<State> => {
       const u = req.user;
       return {
-        user: { name: u.name, mustChange: !!u.must_change }, settings: settingsOf(u), ai: { ready: !!(u.ai_key ?? config.ai.key), own: !!u.ai_key },
+        user: { name: u.name, mustChange: !!u.must_change, admin: !!u.admin }, settings: settingsOf(u), ai: { ready: !!(u.ai_key ?? config.ai.key), own: !!u.ai_key },
         items: store.list(u.id), ratings: ratingsOf(u.id), revision: config.revision,
         outfits: db.all<{ id: string; name: string; item_ids: string; created_at: string }>('SELECT * FROM outfits WHERE user_id = ? ORDER BY created_at DESC', u.id).map((o) => ({ id: o.id, name: o.name, itemIds: JSON.parse(o.item_ids), createdAt: o.created_at })),
         wears: db.all<{ date: string; item_ids: string }>('SELECT date, item_ids FROM wears WHERE user_id = ? ORDER BY date DESC LIMIT 400', u.id).map((w) => ({ date: w.date, itemIds: JSON.parse(w.item_ids) })),
@@ -122,6 +142,39 @@ export async function buildApp(db: Db, store: Store, opts: { webDir?: string; lo
       setCookie(req, reply, startSession(db, req.user.id));
       return { ok: true };
     });
+    api.delete<{ Body: { password?: unknown } }>('/api/account', async (req, reply) => {
+      if (req.user.admin) throw new InputError('Dein Konto verwaltet diese App und lässt sich hier nicht löschen.');
+      if (guard.blocked(req.ip)) return reply.code(429).send({ error: 'Zu viele Versuche. Warte eine Viertelstunde.' });
+      const { password } = db.get<{ password: string }>('SELECT password FROM users WHERE id = ?', req.user.id)!;
+      if (typeof req.body?.password !== 'string' || req.body.password.length > 200 || !(await checkPassword(req.body.password, password))) { guard.fail(req.ip); throw new InputError('Das Passwort stimmt nicht.'); }
+      await store.removeUser(req.user.id);
+      reply.clearCookie(COOKIE, { path: '/' });
+      return { ok: true };
+    });
+
+    // ---------- For the person in charge ----------
+
+    await api.register(async (admin) => {
+      admin.addHook('onRequest', async (req, reply) => { if (!req.user.admin) return notFound(reply); });
+      admin.get('/api/admin', async () => accounts(db));
+      admin.post<{ Body: { label?: unknown } }>('/api/admin/invites', async (req) => {
+        if (accounts(db).invites.length >= 50) throw new InputError('Es sind schon 50 Links offen. Lösch zuerst alte.');
+        return { token: createLink(db, req.user, String(req.body?.label ?? '').trim().slice(0, 60) || 'Einladung') };
+      });
+      admin.delete<Id>('/api/admin/invites/:id', async (req) => { db.run('DELETE FROM invites WHERE id = ?', req.params.id); return { ok: true }; });
+      admin.post<Id>('/api/admin/users/:id/reset', async (req, reply) => {
+        if (!db.get('SELECT 1 FROM users WHERE id = ?', req.params.id)) return notFound(reply);
+        return { token: createLink(db, req.user, 'Neues Passwort', req.params.id) };
+      });
+      admin.delete<Id>('/api/admin/users/:id', async (req, reply) => {
+        const u = db.get<{ admin: number }>('SELECT admin FROM users WHERE id = ?', req.params.id);
+        if (!u) return notFound(reply);
+        if (u.admin) throw new InputError('Dieses Konto verwaltet die App und lässt sich hier nicht löschen.');
+        await store.removeUser(req.params.id);
+        return { ok: true };
+      });
+    });
+
     api.patch('/api/settings', async (req) => {
       const s = patchSettings(settingsOf(req.user), req.body);
       db.run('UPDATE users SET settings = ? WHERE id = ?', JSON.stringify(s), req.user.id);

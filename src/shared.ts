@@ -57,12 +57,16 @@ export interface Settings { styles: StyleTag[]; place?: { name: string; lat: num
   /** Dress for the room, coat on top */
   inside: boolean;
   noIron: boolean;
+  /** Which kinds of clothes are recognised and suggested */
+  fashion: Fashion;
   prefs: Prefs;
   /** The pair of trousers worn for several days in a row, and since when */
   trousers?: { id: string; since: string };
   /** The wearer has looked at the preferences once */
   tuned?: boolean;
 }
+export type Fashion = 'herren' | 'damen' | 'alle';
+export const FASHION: Record<Fashion, string> = { damen: 'Damenmode', herren: 'Herrenmode', alle: 'Beides' };
 export const FEEL = { min: -4, max: 8 };
 export const PREFS: Record<Pref, string> = { nie: 'Nie', selten: 'Selten', gern: 'Gern' };
 
@@ -71,8 +75,15 @@ export const personal = (s: Settings, taste?: Context['taste']) => ({ styles: s.
 
 export interface ApiToken { id: string; label: string; createdAt: string; lastUsedAt?: string }
 
+export interface Account { id: string; name: string; admin: boolean; items: number; createdAt: string }
+/** An open link: for a new account, or with `reset` for a new password */
+export interface Invite { id: string; label: string; reset: boolean; expiresAt: string }
+
+/** What somebody sees who opens such a link. `name` is set when it is about a new password. */
+export interface InviteInfo { name?: string; host: string; sharedAi: boolean }
+
 export interface State {
-  user: { name: string; mustChange: boolean };
+  user: { name: string; mustChange: boolean; admin: boolean };
   settings: Settings;
   ai: { ready: boolean; own: boolean };
   items: Item[];
@@ -84,7 +95,7 @@ export interface State {
   revision: string;
 }
 
-export const DEFAULT_SETTINGS: Settings = { styles: ['casual', 'smart'], autoDescribe: true, feel: 0, inside: true, noIron: false, prefs: {} };
+export const DEFAULT_SETTINGS: Settings = { styles: ['casual', 'smart'], autoDescribe: true, feel: 0, inside: true, noIron: false, fashion: 'herren', prefs: {} };
 
 export const toPiece = (i: Item): Piece => ({ id: i.id, ...i.attrs });
 export const autoName = (type: TypeId, colors: ItemColor[]) => `${TYPES[type].label} ${colors[0] ? colorName(colors[0].hex) : ''}`.trim();
@@ -135,6 +146,7 @@ export function patchSettings(old: Settings, patch: unknown): Settings {
   const s = { ...old };
   if (Array.isArray(p.styles)) s.styles = STYLE_TAGS.filter((t) => (p.styles as unknown[]).includes(t));
   for (const k of ['autoDescribe', 'inside', 'noIron', 'tuned'] as const) if (typeof p[k] === 'boolean') s[k] = p[k];
+  if (has(FASHION, p.fashion)) s.fashion = p.fashion;
   s.feel = num(p.feel, FEEL.min, FEEL.max) ?? s.feel;
   if (p.prefs && typeof p.prefs === 'object') s.prefs = Object.fromEntries(Object.entries(p.prefs).filter(([t, v]) => isTypeId(t) && has(PREFS, v)));
   if (p.trousers === null) delete s.trousers;

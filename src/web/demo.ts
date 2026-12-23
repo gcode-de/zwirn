@@ -12,6 +12,8 @@ const only = (what: string): never => { throw new ApiError(422, `${what} gibt es
 
 export const demoApi: Api = {
   login: async () => ({}), logout: async () => ({}), password: async () => ({}),
+  invite: async () => only('Einladungen'), join: async () => only('Einladungen'), deleteAccount: async () => only('Konten'), accounts: async () => only('Konten'),
+  addInvite: async () => only('Einladungen'), removeInvite: async () => only('Einladungen'), resetLink: async () => only('Konten'), removeUser: async () => only('Konten'),
   state: async () => { s ??= await (await fetch('./demo/state.json')).json(); return { ...clone(s), settings: { ...DEFAULT_SETTINGS, ...s.settings } }; },
   items: async () => clone(s.items),
   upload: async (files) => {

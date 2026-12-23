@@ -39,6 +39,13 @@ const MIGRATIONS = [`
   CREATE TABLE trips (
     id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users ON DELETE CASCADE, data TEXT NOT NULL, created_at TEXT NOT NULL
   ) STRICT;
+`, `
+  ALTER TABLE users ADD COLUMN admin INTEGER NOT NULL DEFAULT 0;
+  UPDATE users SET admin = 1 WHERE id = (SELECT id FROM users ORDER BY created_at LIMIT 1);
+  CREATE TABLE invites (
+    id TEXT PRIMARY KEY, token_hash TEXT NOT NULL UNIQUE, created_by TEXT NOT NULL REFERENCES users ON DELETE CASCADE,
+    label TEXT NOT NULL, user_id TEXT REFERENCES users ON DELETE CASCADE, created_at TEXT NOT NULL, expires_at INTEGER NOT NULL
+  ) STRICT;
 `];
 
 export class Db {

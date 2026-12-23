@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { ChevronRight, Copy, LogOut, SlidersHorizontal, Sparkles, Trash2 } from 'lucide-react';
+import { ChevronRight, Copy, LogOut, SlidersHorizontal, Sparkles, Trash2, Users } from 'lucide-react';
 import { blurred } from '../../shared.ts';
+import { DeleteAccount } from './people.tsx';
 import { PlaceField } from '../place.tsx';
 import { api, attempt, DEMO, load, saveSettings, toast, update, useData } from '../state.ts';
 import { Button, Field, Page, Toggle } from '../ui.tsx';
@@ -11,6 +12,7 @@ export function Settings() {
   const [key, setKey] = useState('');
   const [label, setLabel] = useState('');
   const [fresh, setFresh] = useState<string>();
+  const [leave, setLeave] = useState(false);
   const origin = location.origin;
   const refresh = async () => { const s = await attempt(() => api.state()); if (s) update(() => s); };
   return (
@@ -18,6 +20,7 @@ export function Settings() {
       <section className="settings">
         <a className="goto" href="#/vorlieben"><SlidersHorizontal /><span><b>Vorlieben</b><small>Wärme, Bügeln, was du gern trägst, dein Stil</small></span><ChevronRight /></a>
         <a className="goto" href="#/bilder"><Sparkles /><span><b>Bilder auffrischen</b><small>{soft ? `${soft} ${soft === 1 ? 'Bild wirkt' : 'Bilder wirken'} unscharf` : 'Unscharfe Bilder von der KI neu erzeugen lassen'}</small></span><ChevronRight /></a>
+        {user.admin && !DEMO && <a className="goto" href="#/personen"><Users /><span><b>Personen</b><small>Familie und Freunde einladen, Konten verwalten</small></span><ChevronRight /></a>}
         <PlaceField key={settings.place?.name} label="Dein Ort" value={settings.place?.name.split(',')[0] ?? ''} hint="Für die Wettervorhersage auf der Startseite." onPick={(place) => saveSettings({ place })} />
       </section>
       <section className="settings">
@@ -41,7 +44,8 @@ export function Settings() {
         {fresh && <div className="token"><p>Kopier den Zugang jetzt, er wird nur einmal angezeigt.</p><code>{fresh}</code><Button icon={<Copy />} onClick={() => navigator.clipboard.writeText(fresh).then(() => toast('Kopiert'), () => toast('Kopieren geht hier nicht, markier den Text von Hand.'))}>Kopieren</Button><p className="hint">MCP-Adresse: {origin}/mcp</p></div>}
         <ul className="tokens">{tokens.map((t) => <li key={t.id}><span>{t.label}<small>{t.lastUsedAt ? `zuletzt am ${new Date(t.lastUsedAt).toLocaleDateString('de-DE')}` : 'noch nicht benutzt'}</small></span><Button kind="quiet" icon={<Trash2 />} aria-label={`${t.label} sperren`} onClick={async () => { if ((await attempt(() => api.removeToken(t.id))) !== undefined) void refresh(); }} /></li>)}</ul>
       </section>
-      {!DEMO && <section className="settings"><h2>Konto</h2><p>Angemeldet als {user.name}.</p><PasswordForm /><Button kind="quiet" icon={<LogOut />} onClick={async () => { await attempt(() => api.logout()); void load(); }}>Abmelden</Button></section>}
+      {!DEMO && <section className="settings"><h2>Konto</h2><p>Angemeldet als {user.name}.</p><PasswordForm /><Button kind="quiet" icon={<LogOut />} onClick={async () => { await attempt(() => api.logout()); void load(); }}>Abmelden</Button>
+        {!user.admin && <Button kind="quiet" icon={<Trash2 />} onClick={() => setLeave(true)}>Konto löschen</Button>}{leave && <DeleteAccount onClose={() => setLeave(false)} />}</section>}
       <p className="hint">Zwirn {revision.slice(0, 7)}</p>
     </Page>
   );

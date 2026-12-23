@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { ArrowLeft } from 'lucide-react';
-import { PREFS } from '../../shared.ts';
+import { FASHION, PREFS, type Fashion } from '../../shared.ts';
 import { SLOTS, TYPE_IDS, TYPES, type StyleTag, type TypeId } from '../../style/catalog.ts';
 import type { Pref } from '../../style/score.ts';
 import { activeItems, goBack, saveSettings, useData } from '../state.ts';
@@ -49,6 +49,9 @@ export function Preferences() {
         <p className="hint">Lieblingsteile mit Herz kommen von allein etwas öfter dran.</p>
       </section>
       <section className="settings">
+        <h2>Dein Schrank</h2>
+        <Chips multi label="Dein Schrank" value={s.fashion} onChange={(fashion) => saveSettings({ fashion })} options={Object.entries(FASHION).map(([id, label]) => ({ id: id as Fashion, label }))} />
+        <p className="hint">Davon hängt ab, welche Arten erkannt und welche Käufe vorgeschlagen werden.</p>
         <h2>Dein Stil</h2>
         <Chips multi label="Dein Stil" value={s.styles} onChange={(x) => saveSettings({ styles: s.styles.includes(x) ? s.styles.filter((y) => y !== x) : [...s.styles, x] })} options={STYLES} />
       </section>

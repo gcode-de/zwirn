@@ -1,4 +1,4 @@
-import type { ImageUse, Item, SavedOutfit, SavedTrip, Settings, State, TripData } from '../shared.ts';
+import type { Account, Fashion, ImageUse, Invite, InviteInfo, Item, SavedOutfit, SavedTrip, Settings, State, TripData } from '../shared.ts';
 
 export class ApiError extends Error {
   status: number;
@@ -11,6 +11,14 @@ export interface Place { name: string; lat: number; lon: number }
 export interface Api {
   login(name: string, password: string): Promise<unknown>;
   logout(): Promise<unknown>;
+  invite(token: string): Promise<InviteInfo>;
+  join(token: string, body: { name?: string; password: string; fashion?: Fashion }): Promise<unknown>;
+  deleteAccount(password: string): Promise<unknown>;
+  accounts(): Promise<{ users: Account[]; invites: Invite[] }>;
+  addInvite(label: string): Promise<{ token: string }>;
+  removeInvite(id: string): Promise<unknown>;
+  resetLink(userId: string): Promise<{ token: string }>;
+  removeUser(id: string): Promise<unknown>;
   password(old: string, next: string): Promise<unknown>;
   state(): Promise<State>;
   items(): Promise<Item[]>;
@@ -62,6 +70,14 @@ const e = encodeURIComponent;
 export const httpApi: Api = {
   login: (name, password) => call('POST', '/api/login', { name, password }),
   logout: () => call('POST', '/api/logout'),
+  invite: (token) => call('POST', '/api/invite', { token }),
+  join: (token, body) => call('POST', '/api/join', { token, ...body }),
+  deleteAccount: (password) => call('DELETE', '/api/account', { password }),
+  accounts: () => call('GET', '/api/admin'),
+  addInvite: (label) => call('POST', '/api/admin/invites', { label }),
+  removeInvite: (id) => call('DELETE', `/api/admin/invites/${e(id)}`),
+  resetLink: (id) => call('POST', `/api/admin/users/${e(id)}/reset`, {}),
+  removeUser: (id) => call('DELETE', `/api/admin/users/${e(id)}`),
   password: (old, next) => call('POST', '/api/password', { old, next }),
   state: () => call('GET', '/api/state'),
   items: () => call('GET', '/api/items'),

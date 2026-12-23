@@ -90,7 +90,7 @@ async function settle(c: Client): Promise<Item[]> {
 
 let a: Client, b: Client;
 before(async () => {
-  await createUser(db, 'anna', 'ein langes passwort');
+  db.run('UPDATE users SET admin = 1 WHERE id = ?', await createUser(db, 'anna', 'ein langes passwort'));
   await createUser(db, 'ben', 'noch ein passwort');
   a = await client('Anna', 'ein langes passwort');
   b = await client('ben', 'noch ein passwort');
@@ -304,4 +304,58 @@ test('product pages give up their picture', () => {
   assert.equal(ld.image!.href, 'https://cdn.example/s.jpg');
   assert.equal(ld.title, 'Sakko');
   assert.equal(productFrom('<script type="application/ld+json">{kaputt</script>', base).image, undefined);
+});
+
+test('friends join by invitation, and only the person in charge manages accounts', async () => {
+  const open = (url: string, payload: object) => app.inject({ method: 'POST', url, headers: H, payload });
+  for (const [method, url] of [['GET', '/api/admin'], ['POST', '/api/admin/invites'], ['DELETE', '/api/admin/users/x'], ['POST', '/api/admin/users/x/reset'], ['DELETE', '/api/admin/invites/x']] as const) {
+    assert.equal((await b.req(method, url, method === 'POST' ? {} : undefined)).status, 404, url);
+    assert.equal((await app.inject({ method, url, headers: H })).statusCode, 401, url);
+  }
+  const { token } = (await a.req('POST', '/api/admin/invites', { label: 'Clara' })).body;
+  assert.ok(!JSON.stringify((await a.req('GET', '/api/admin')).body).includes(token));
+  assert.deepEqual((await open('/api/invite', { token })).json(), { host: 'anna', sharedAi: false });
+  // Mistakes do not use up the link
+  for (const body of [{ name: 'c', password: 'lang genug hier' }, { name: 'clara', password: 'kurz' }, { name: 'ANNA', password: 'lang genug hier' }, { name: '<b>x', password: 'lang genug hier' }]) assert.equal((await open('/api/join', { token, ...body })).statusCode, 422, JSON.stringify(body));
+  // Two clicks at once make one account
+  const both = await Promise.all([open('/api/join', { token, name: 'clara', password: 'claras passwort', fashion: 'damen' }), open('/api/join', { token, name: 'clara zwei', password: 'claras passwort' })]);
+  assert.deepEqual(both.map((r) => r.statusCode).sort(), [200, 422]);
+  const won = both[0].statusCode === 200 ? 'clara' : 'clara zwei';
+  assert.equal((await open('/api/invite', { token })).statusCode, 404);
+  const c = await client(won, 'claras passwort');
+  const state = (await c.req('GET', '/api/state')).body as State;
+  assert.equal(state.user.admin, false);
+  assert.equal(state.items.length, 0);
+  if (won === 'clara') assert.equal(state.settings.fashion, 'damen');
+
+  // A new password by link ends old sessions, the old one works until then
+  const id = (await a.req('GET', '/api/admin')).body.users.find((u: any) => u.name === won).id;
+  const reset = (await a.req('POST', `/api/admin/users/${id}/reset`, {})).body.token;
+  assert.equal((await c.req('GET', '/api/state')).status, 200);
+  assert.equal((await open('/api/invite', { token: reset })).json().name, won);
+  assert.equal((await open('/api/join', { token: reset, name: 'egal', password: 'das neue passwort' })).statusCode, 200);
+  assert.equal((await c.req('GET', '/api/state')).status, 401);
+
+  // Leaving takes everything along
+  const c2 = await client(won, 'das neue passwort');
+  await c2.upload('/api/items', [photo]);
+  await settle(c2);
+  assert.ok(readdirSync(join(dir, 'images')).includes(id));
+  assert.equal((await c2.req('DELETE', '/api/account', { password: 'falsch geraten' })).status, 422);
+  assert.equal((await c2.req('DELETE', '/api/account', { password: 'das neue passwort' })).status, 200);
+  assert.equal((await c2.req('GET', '/api/state')).status, 401);
+  assert.ok(!readdirSync(join(dir, 'images')).includes(id));
+  assert.equal(db.get<{ n: number }>('SELECT count(*) AS n FROM items WHERE user_id = ?', id)!.n, 0);
+  assert.equal((await a.req('DELETE', '/api/account', { password: 'ein langes passwort' })).status, 422);
+  const me = (await a.req('GET', '/api/admin')).body.users.find((u: any) => u.admin).id;
+  assert.equal((await a.req('DELETE', `/api/admin/users/${me}`)).status, 422);
+});
+
+test('a big upload does not keep others waiting', async () => {
+  const before = cuts;
+  await a.upload('/api/items', Array(6).fill(photo));
+  const mine = (await b.upload('/api/items', [photo])).body[0].id;
+  while ((await b.req('GET', '/api/items')).body.find((i: Item) => i.id === mine).status === 'processing') await new Promise((ok) => setTimeout(ok, 3));
+  assert.ok(cuts - before <= 4, `${cuts - before} pictures first`);
+  for (const c of [a, b]) for (const i of await settle(c)) if (i.id === mine || (i.status === 'review' && c === a)) await c.req('DELETE', `/api/items/${i.id}`);
 });
