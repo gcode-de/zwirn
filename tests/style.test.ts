@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { colorName, SWATCHES } from '../src/style/color.ts';
-import { coverage, findGaps } from '../src/style/gaps.ts';
+import { coverage, findGaps, pickGaps, tryIdeas } from '../src/style/gaps.ts';
 import { diverse, generate, GOOD, learnTaste, rankPartners } from '../src/style/outfits.ts';
 import { scoreOutfit, warmthNeed, type Context } from '../src/style/score.ts';
 import { readFileSync } from 'node:fs';
@@ -136,4 +136,16 @@ test('a wardrobe that cannot cope says so instead of failing', () => {
 test('the local model knows every type', () => {
   const labels = JSON.parse(readFileSync('src/server/labels.json', 'utf8')) as { type: [string, string][] };
   assert.deepEqual([...new Set(labels.type.map(([id]) => id))].sort(), [...TYPE_IDS].sort());
+});
+
+test('shortcuts for speed never change a result', () => {
+  for (const rain of [false, true]) for (const [tMin, tMax] of [[-3, 2], [8, 15], [20, 29]]) {
+    const ctx: Context = { occasion: 'alltag', tMin, tMax, rain, styles: [...styles], taste: learnTaste([{ ids: [wardrobe[0].id, wardrobe[5].id], value: 1 }]) };
+    const all = generate(wardrobe, { ctx }), good = generate(wardrobe, { ctx, minScore: GOOD });
+    const key = (o: { pieces: { id: string }[]; score: number }) => `${o.score} ${o.pieces.map((p) => p.id).join()}`;
+    assert.deepEqual(good.map(key), all.filter((o) => o.score >= GOOD).map(key));
+    for (const o of all.slice(0, 40)) assert.equal(scoreOutfit(o.pieces, ctx).score, o.score);
+  }
+  const base = { styles: [...styles] }, now = coverage(wardrobe, base);
+  assert.deepEqual(pickGaps([0, 1, 2].flatMap((part) => tryIdeas(wardrobe, base, now, part, 3)), 8), findGaps(wardrobe, base));
 });

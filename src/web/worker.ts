@@ -1,23 +1,28 @@
-// Gap analysis and packing take a second or two on a phone, so they run beside the page.
+// Gap analysis and packing would freeze the page, so they run beside it.
 import type { Piece } from '../style/catalog.ts';
-import { coverage, findGaps, usefulness, type Coverage, type Gap } from '../style/gaps.ts';
+import { survey, tryIdeas, type Coverage, type Gap } from '../style/gaps.ts';
 import type { Context } from '../style/score.ts';
-import { planTrip, type Packing, type Trip } from '../style/trip.ts';
+import { planTrip, type Trip } from '../style/trip.ts';
 
-export interface GapReport { coverage: Coverage[]; gaps: Gap[]; use: Map<string, number> }
-export type Job = { kind: 'gaps'; wardrobe: Piece[]; base: Context } | { kind: 'trip'; wardrobe: Piece[]; trip: Trip };
-export type Result<J extends Job> = J['kind'] extends 'gaps' ? GapReport : { plan: Packing; washed?: number };
+export type Job =
+  | { kind: 'survey'; wardrobe: Piece[]; base: Context }
+  | { kind: 'ideas'; wardrobe: Piece[]; base: Context; now: Coverage[]; part: number; parts: number }
+  | { kind: 'trip'; wardrobe: Piece[]; trip: Trip };
 
-export function compute(job: Job): GapReport | { plan: Packing; washed?: number } {
-  if (job.kind === 'gaps') {
-    const c = coverage(job.wardrobe, job.base);
-    return { coverage: c, gaps: findGaps(job.wardrobe, job.base, 8, c), use: usefulness(job.wardrobe, job.base) };
-  }
-  const plan = planTrip(job.wardrobe, job.trip);
-  // What would washing once save?
-  const washed = !job.trip.laundry && job.trip.days >= 5 ? plan.pieces.length - planTrip(job.wardrobe, { ...job.trip, laundry: true }).pieces.length : undefined;
-  return { plan, washed };
-}
+const jobs = {
+  survey: (j: Extract<Job, { kind: 'survey' }>) => survey(j.wardrobe, j.base),
+  ideas: (j: Extract<Job, { kind: 'ideas' }>) => tryIdeas(j.wardrobe, j.base, j.now, j.part, j.parts),
+  trip: ({ wardrobe, trip }: Extract<Job, { kind: 'trip' }>) => {
+    const plan = planTrip(wardrobe, trip);
+    // What would washing once save?
+    const washed = !trip.laundry && trip.days >= 5 ? plan.pieces.length - planTrip(wardrobe, { ...trip, laundry: true }).pieces.length : undefined;
+    return { plan, washed };
+  },
+};
+export type Result<K extends Job['kind']> = ReturnType<(typeof jobs)[K]>;
+export interface GapReport extends Result<'survey'> { gaps?: Gap[] }
+
+export const compute = (job: Job) => jobs[job.kind](job as never);
 
 // The page imports `compute` as well, only the worker answers messages
 if (typeof document === 'undefined') {

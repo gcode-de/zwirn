@@ -1,7 +1,7 @@
 import { toPiece } from '../../shared.ts';
 import { GOOD } from '../../style/outfits.ts';
 import { ENOUGH } from '../../style/gaps.ts';
-import { useCompute } from '../compute.ts';
+import { useGaps } from '../compute.ts';
 import { Picture, Placeholder } from '../mat.tsx';
 import { activeItems, itemMap, pieces, taste, useData } from '../state.ts';
 import { Empty, Page } from '../ui.tsx';
@@ -13,7 +13,7 @@ export function Gaps() {
   const { items, settings, ratings } = useData();
   const wardrobe = pieces(items), map = itemMap(items);
   const base = { styles: settings.styles, taste: taste(ratings) };
-  const { result, busy } = useCompute({ kind: 'gaps' as const, wardrobe, base }, JSON.stringify([activeItems(items).map((i) => [i.id, toPiece(i).type, i.attrs.colors[0]?.hex, i.attrs.formality, i.attrs.warmth, i.attrs.pattern]), settings.styles, ratings.length]));
+  const { result, busy } = useGaps(wardrobe, base, JSON.stringify([activeItems(items).map((i) => [i.id, toPiece(i).type, i.attrs.colors[0]?.hex, i.attrs.formality, i.attrs.warmth, i.attrs.pattern]), settings.styles, ratings.length]));
   if (wardrobe.length < 3) return <Page title="Was fehlt"><Empty title="Erst den Schrank füllen" action={<a className="btn btn-primary" href="#/aufnehmen">Teile aufnehmen</a>}>Sobald ein paar Teile drin sind, siehst du hier, welche Anschaffung am meisten bringt.</Empty></Page>;
   if (!result) return <Page title="Was fehlt"><p className="hint" role="status">Dein Schrank wird durchgerechnet.</p></Page>;
   const thin = result.coverage.filter((c) => c.count < ENOUGH);
@@ -22,12 +22,13 @@ export function Gaps() {
     <Page wide title="Was fehlt">
       <p className="lead">{thin.length
         ? `Für ${thin.length === 1 ? 'eine Situation' : `${thin.length} Situationen`} hast du kaum Auswahl: ${thin.map((t) => t.situation.label).join(', ')}.`
-        : 'Dein Schrank deckt alle Situationen ab. Diese Teile würden trotzdem viel öffnen.'}</p>
+        : 'Dein Schrank deckt alle Situationen ab. Diese Teile würden trotzdem viele neue Outfits bringen.'}</p>
       <div className="gaps" aria-busy={busy}>
         <section>
           <h2>Das bringt am meisten</h2>
+          {!result.gaps && <p className="hint" role="status">Kaufideen werden durchgerechnet.</p>}
           <ol className="ideas">
-            {result.gaps.map((g) => (
+            {result.gaps?.map((g) => (
               <li key={g.id}>
                 <span className="idea-pic"><Placeholder type={g.piece.type} color={g.piece.colors[0].hex} /></span>
                 <div>

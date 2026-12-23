@@ -241,11 +241,19 @@ export function scorePair(a: Piece, b: Piece, taste?: ReadonlyMap<string, number
 
 /** Memoises pair scores for one wardrobe so thousands of outfits stay fast. */
 export function pairScorer(taste?: ReadonlyMap<string, number>) {
-  const memo = new Map<string, PairScore>();
+  const memo = new Map<Piece, Map<Piece, PairScore>>();
+  const row = (p: Piece) => {
+    let r = memo.get(p);
+    if (!r) memo.set(p, (r = new Map()));
+    return r;
+  };
   return (a: Piece, b: Piece): PairScore => {
-    const k = pairKey(a.id, b.id);
-    let v = memo.get(k);
-    if (!v) memo.set(k, (v = scorePair(a, b, taste)));
+    const r = row(a);
+    let v = r.get(b);
+    if (!v) {
+      r.set(b, (v = scorePair(a, b, taste)));
+      row(b).set(a, v);
+    }
     return v;
   };
 }
@@ -256,7 +264,16 @@ export type PairFn = ReturnType<typeof pairScorer>;
 /** Upper body insulation that feels right at a temperature. */
 const WARMTH_NEED: [t: number, points: number][] = [[-10, 12.5], [-5, 11], [0, 9.8], [5, 8], [10, 6], [14, 4.4], [18, 3], [22, 1.6], [26, 1], [32, 0.7]];
 
+const needed = new Map<number, number>();
 export function warmthNeed(t: number): number {
+  let v = needed.get(t);
+  if (v === undefined) {
+    if (needed.size > 500) needed.clear();
+    needed.set(t, (v = interpolate(t)));
+  }
+  return v;
+}
+function interpolate(t: number): number {
   const first = WARMTH_NEED[0], last = WARMTH_NEED[WARMTH_NEED.length - 1];
   if (t <= first[0]) return first[1];
   if (t >= last[0]) return last[1];
@@ -265,9 +282,14 @@ export function warmthNeed(t: number): number {
   return p0 + ((t - t0) / (t1 - t0)) * (p1 - p0);
 }
 
-function weather(pieces: Piece[], ctx: Context, add: (d: number, text?: string) => void) {
-  if (ctx.tMax === undefined && ctx.tMin === undefined) return;
-  const tMax = ctx.tMax ?? ctx.tMin!, tMin = Math.min(ctx.tMin ?? tMax, tMax);
+const range = (ctx: Context): [number, number] => {
+  const tMax = ctx.tMax ?? ctx.tMin!;
+  return [Math.min(ctx.tMin ?? tMax, tMax), tMax];
+};
+type Add = (d: number, text?: string | false) => void;
+
+/** How warm the layers of the upper body are for the day. */
+function layers(pieces: Piece[], ctx: Context, tMin: number, tMax: number, explain: boolean, add: Add) {
   let core = 0, total = 0;
   for (const p of pieces) {
     const s = info(p).slot;
@@ -280,24 +302,33 @@ function weather(pieces: Piece[], ctx: Context, add: (d: number, text?: string) 
   // Moving around warms you up
   const need = warmthNeed(cold) - (ctx.occasion === 'sport' || ctx.occasion === 'wandern' ? 1.5 : 0);
   const missing = need - total, excess = core - warmthNeed(tMax), over = total - need;
-  if (missing > 1.1) add(-0.45 * (missing - 0.5), `Bei ${Math.round(tMin)}° zu dünn`);
-  if (excess > 1.4) add(-0.45 * (excess - 0.6), `Bei ${Math.round(tMax)}° zu warm`);
-  if (over > 1.6) add(-0.4 * (over - 0.9), `Für ${Math.round(tMin)} bis ${Math.round(tMax)}° zu dick eingepackt`);
-  if (missing <= 1.1 && excess <= 1.4 && over <= 1.6) add(0.2, tMin === tMax ? `Passt für ${Math.round(tMax)}°` : `Passt für ${Math.round(tMin)} bis ${Math.round(tMax)}°`);
+  if (missing > 1.1) add(-0.45 * (missing - 0.5), explain && `Bei ${Math.round(tMin)}° zu dünn`);
+  if (excess > 1.4) add(-0.45 * (excess - 0.6), explain && `Bei ${Math.round(tMax)}° zu warm`);
+  if (over > 1.6) add(-0.4 * (over - 0.9), explain && `Für ${Math.round(tMin)} bis ${Math.round(tMax)}° zu dick eingepackt`);
+  if (missing <= 1.1 && excess <= 1.4 && over <= 1.6) add(0.2, explain && (tMin === tMax ? `Passt für ${Math.round(tMax)}°` : `Passt für ${Math.round(tMin)} bis ${Math.round(tMax)}°`));
 
   if (tMax >= 8 && total - core > 4 && warmthNeed(tMax) - core > 2.4) add(-0.35, 'Ohne die dicke Jacke wird es sofort zu frisch');
 
-  const bottom = pieces.find((p) => info(p).slot === 'bottom');
-  const shoes = pieces.find((p) => info(p).slot === 'shoes');
+}
+
+function legs(bottom: Piece | undefined, shoes: Piece | undefined, tMax: number, add: Add) {
   if (bottom && warmthOf(bottom) < 1.5 && tMax < 21) add(-0.25 * (21 - tMax), 'Für kurze Hosen ist es zu kalt');
   if (bottom && warmthOf(bottom) >= 2 && tMax >= 28) add(-0.12 * (tMax - 26), 'Bei der Hitze wäre eine kurze Hose angenehmer');
   if (shoes && warmthOf(shoes) < 1 && tMax < 20) add(-1, 'Für offene Schuhe ist es zu kalt');
   if (shoes && warmthOf(shoes) >= 3 && tMax >= 25) add(-0.9, 'Die Schuhe sind für die Wärme zu schwer');
+}
+
+function weather(pieces: Piece[], ctx: Context, explain: boolean, add: Add) {
+  if (ctx.tMax === undefined && ctx.tMin === undefined) return;
+  const [tMin, tMax] = range(ctx);
+  layers(pieces, ctx, tMin, tMax, explain, add);
+  const shoes = pieces.find((p) => info(p).slot === 'shoes');
+  legs(pieces.find((p) => info(p).slot === 'bottom'), shoes, tMax, add);
   if (ctx.rain) {
     const outer = pieces.find((p) => info(p).slot === 'jacket');
     if (outer && rainproof(outer)) add(0.5, 'Die Jacke hält Regen ab');
     else add(-0.7, outer ? 'Die Jacke hält keinen Regen ab' : 'Bei Regen fehlt eine Jacke');
-    if (shoes && ['Wildleder', 'Canvas'].includes(shoes.material)) add(-0.4, `${shoes.material} verträgt keinen Regen`);
+    if (shoes && ['Wildleder', 'Canvas'].includes(shoes.material)) add(-0.4, explain && `${shoes.material} verträgt keinen Regen`);
     if (shoes?.type === 'sandalen') add(-0.6, 'Sandalen bei Regen werden nass');
   }
 }
@@ -309,12 +340,53 @@ export interface Scored { score: number; reasons: Reason[] }
 /** Raw points to 0..100. Calibrated in tests/style.test.ts: solid looks reach 80 to 92, clashes stay below 45. */
 const curve = (x: number) => Math.round(100 / (1 + Math.exp(-(x - 0.5) * 1.25)));
 
-export function scoreOutfit(pieces: Piece[], ctx: Context = {}, pair: PairFn = pairScorer(ctx.taste)): Scored {
+const accessory = (p: Piece) => info(p).slot === 'glasses' || info(p).slot === 'extra';
+const upperBody = (p: Piece) => info(p).slot === 'top' || info(p).slot === 'mid' || info(p).slot === 'jacket';
+
+/** The most an outfit can still gain once its pairs are rated: the sum of all bonuses below. */
+const BONUS = 1.37, BONUS_RAIN = 1.87;
+
+/** Rates without reasons, which take most of the time. Gives up with 0 as soon as `min` is out of reach. */
+export const quickScore = (pieces: Piece[], ctx: Context, pair: PairFn, min = 0): number => rate(pieces, ctx, pair, false, min).score;
+
+export const scoreOutfit = (pieces: Piece[], ctx: Context = {}, pair: PairFn = pairScorer(ctx.taste)): Scored => rate(pieces, ctx, pair, true, 0);
+
+/**
+ * The best score any outfit with these pieces could reach, so hopeless halves are dropped before they
+ * are combined. `half` says which half of the body is complete.
+ */
+export function ceiling(pieces: Piece[], half: 'upper' | 'lower', ctx: Context, pair: PairFn): number {
+  let color = 0, weights = 0, worst = 0, clashes = 0, lo = Infinity, hi = -Infinity, loud = 0, sum = 0;
+  for (let i = 0; i < pieces.length; i++) {
+    const p = pieces[i], f = formalityOf(p);
+    lo = Math.min(lo, f); hi = Math.max(hi, f);
+    if (p.pattern !== 'uni' && p.pattern !== 'meliert') loud++;
+    for (let j = i + 1; j < pieces.length; j++) {
+      const q = pair(p, pieces[j]);
+      color += q.color * q.weight; weights += q.weight;
+      worst = Math.min(worst, q.color * q.weight);
+      if (q.rule < 0) clashes += q.rule;
+    }
+  }
+  // At most 6 more weight points with perfect colours can join
+  sum += ((color + 6) / (weights + 6)) * 1.6 + worst * 1.1 + 0.55 + clashes * 1.7 + (ctx.taste?.size ? 1 : 0) + (ctx.rain ? BONUS_RAIN : BONUS);
+  if (hi - lo > 2.1) sum -= (hi - lo - 1.7) * 1.1;
+  if (loud >= 2) sum -= loud > 2 ? 1.4 : 0.4;
+  if (ctx.tMax !== undefined || ctx.tMin !== undefined) {
+    const [tMin, tMax] = range(ctx);
+    const add = (d: number) => { if (d < 0) sum += d; };
+    if (half === 'upper') layers(pieces, ctx, tMin, tMax, false, add);
+    else legs(pieces[0], pieces[1], tMax, add);
+  }
+  return curve(sum + 1e-9);
+}
+
+function rate(pieces: Piece[], ctx: Context, pair: PairFn, explain: boolean, min: number): Scored {
   const reasons: Reason[] = [];
   let sum = 0;
-  const add = (d: number, text?: string) => {
+  const add = (d: number, text?: string | false) => {
     sum += d;
-    if (text) reasons.push({ good: d > 0, text, weight: Math.abs(d) });
+    if (explain && text) reasons.push({ good: d > 0, text, weight: Math.abs(d) });
   };
 
   // Colours are averaged, so more layers are neither rewarded nor punished.
@@ -329,13 +401,14 @@ export function scoreOutfit(pieces: Piece[], ctx: Context = {}, pair: PairFn = p
       if (p.rule > 0) fits += p.rule;
       else clashes += p.rule;
       taste += p.taste;
-      for (const r of p.reasons) reasons.push(r);
+      if (explain) for (const r of p.reasons) reasons.push(r);
     }
   }
   if (weights) sum += (color / weights) * 1.6;
   sum += worst * 1.1 + Math.min(0.55, fits * 0.3) + clashes * 1.7 + Math.max(-1.5, Math.min(1, taste * 0.25));
+  if (min && curve(sum + 1e-9 + (ctx.rain ? BONUS_RAIN : BONUS)) < min) return { score: 0, reasons };
 
-  const main = pieces.filter((p) => !['glasses', 'extra'].includes(info(p).slot));
+  const main = pieces.some(accessory) ? pieces.filter((p) => !accessory(p)) : pieces;
 
   // Formality spread
   const f = main.map(formalityOf);
@@ -347,12 +420,12 @@ export function scoreOutfit(pieces: Piece[], ctx: Context = {}, pair: PairFn = p
 
   // Patterns
   const loud = main.filter((p) => p.pattern !== 'uni' && p.pattern !== 'meliert');
-  if (loud.length === 1) add(0.12, `${cap(info(loud[0]).label)} mit Muster ist der einzige Hingucker, der Rest bleibt ruhig`);
+  if (loud.length === 1) add(0.12, explain && `${cap(info(loud[0]).label)} mit Muster ist der einzige Hingucker, der Rest bleibt ruhig`);
   if (loud.length === 2) add(loud[0].pattern === loud[1].pattern ? -0.7 : -0.4, 'Zwei Muster konkurrieren miteinander');
   if (loud.length > 2) add(-1.4, 'Zu viele Muster auf einmal');
 
   const jacket = main.find((p) => p.type === 'sakko' || p.type === 'mantel');
-  if (jacket && main.some((p) => p.pattern === 'print')) add(-0.6, `Ein Print nimmt dem ${info(jacket).label} die Ruhe`);
+  if (jacket && main.some((p) => p.pattern === 'print')) add(-0.6, explain && `Ein Print nimmt dem ${info(jacket).label} die Ruhe`);
 
   // Number of real colours
   const hues: number[] = [];
@@ -368,7 +441,7 @@ export function scoreOutfit(pieces: Piece[], ctx: Context = {}, pair: PairFn = p
   if (hues.length > 2) add(-0.9, 'Mehr als zwei kräftige Farben machen den Look unruhig');
 
   // Light and dark
-  const upper = main.filter((p) => ['top', 'mid', 'jacket'].includes(info(p).slot));
+  const upper = main.filter(upperBody);
   const bottom = main.find((p) => info(p).slot === 'bottom');
   const visible = upper.find((p) => info(p).slot === 'mid') ?? upper.find((p) => info(p).slot === 'top');
   if (visible && bottom) {
@@ -389,19 +462,20 @@ export function scoreOutfit(pieces: Piece[], ctx: Context = {}, pair: PairFn = p
     const o = OCCASIONS[ctx.occasion];
     const avg = f.length ? f.reduce((a, b) => a + b, 0) / f.length : 0;
     const wrong = pieces.filter((p) => o.avoid?.includes(p.type) || (o.types && !o.types.includes(p.type)));
-    for (const p of wrong) add(-1.3, `${info(p).label} passt nicht zu „${o.label}“`);
-    if (avg < o.min) add(-(o.min - avg) * 1.4, `Zu leger für „${o.label}“`);
-    else if (avg > o.max) add(-(avg - o.max) * 1.4, `Zu schick für „${o.label}“`);
-    else if (!wrong.length) add(0.2, `Passt zu „${o.label}“`);
+    for (const p of wrong) add(-1.3, explain && `${info(p).label} passt nicht zu „${o.label}“`);
+    if (avg < o.min) add(-(o.min - avg) * 1.4, explain && `Zu leger für „${o.label}“`);
+    else if (avg > o.max) add(-(avg - o.max) * 1.4, explain && `Zu schick für „${o.label}“`);
+    else if (!wrong.length) add(0.2, explain && `Passt zu „${o.label}“`);
   }
 
-  weather(pieces, ctx, add);
+  weather(pieces, ctx, explain, add);
 
   if (ctx.styles?.length) {
     const off = main.filter((p) => !info(p).styles.some((s) => ctx.styles!.includes(s)));
     if (off.length && ctx.occasion !== 'sport' && ctx.occasion !== 'strand' && ctx.occasion !== 'wandern') add(-0.15 * off.length);
   }
 
+  if (!explain) return { score: curve(sum), reasons };
   // Strongest arguments first, each only once
   const seen = new Set<string>();
   const ranked = reasons.sort((a, b) => b.weight - a.weight).filter((r) => !seen.has(r.text) && seen.add(r.text));

@@ -1,7 +1,7 @@
 // Finds what is missing: which purchase would open the most new good outfits, and where.
 import { info, type Fit, type Pattern, type Piece, type StyleTag, type TypeId } from './catalog.ts';
 import { colorDistance, SWATCHES, type ColorName } from './color.ts';
-import { generate, GOOD } from './outfits.ts';
+import { generate, GOOD, outfitKey, uppers, type GenerateOptions } from './outfits.ts';
 import { pairScorer, type Context, type OccasionId } from './score.ts';
 
 export interface Situation { id: string; label: string; ctx: Context & { occasion: OccasionId } }
@@ -87,20 +87,54 @@ const gain = (before: number, after: number) => Math.log2(1 + after) - Math.log2
 /** Above this many good outfits a situation is covered and stops asking for more. */
 export const ENOUGH = 12;
 
-function count(wardrobe: Piece[], s: Situation, base: Context, pair: ReturnType<typeof pairScorer>, fixed?: string) {
-  return generate(wardrobe, { ctx: { ...base, ...s.ctx }, minScore: GOOD, pair, stacks: 250, ...(fixed && { fixed: [fixed] }) });
+function count(wardrobe: Piece[], s: Situation, base: Context, pair: ReturnType<typeof pairScorer>, idea?: Piece, shared?: Map<Situation, Piece[][]>) {
+  const o: GenerateOptions = { ctx: { ...base, ...s.ctx }, minScore: GOOD, pair, stacks: 250, ...(idea && { fixed: [idea.id] }) };
+  // New trousers or shoes meet the same upper halves every time
+  if (idea && shared && ['bottom', 'shoes'].includes(info(idea).slot)) {
+    if (!shared.has(s)) shared.set(s, uppers(wardrobe, o));
+    o.upper = shared.get(s);
+  }
+  return generate(wardrobe, o);
 }
 
-export function coverage(wardrobe: Piece[], base: Context = {}): Coverage[] {
+export interface Survey {
+  coverage: Coverage[];
+  /** How many good outfits each piece takes part in, over all situations. Zero means it hangs around alone. */
+  use: Map<string, number>;
+}
+
+/** Tries the wardrobe in every situation once. */
+export function survey(wardrobe: Piece[], base: Context = {}): Survey {
   const pair = pairScorer(base.taste);
-  return SITUATIONS.map((situation) => ({ situation, count: count(wardrobe, situation, base, pair).length }));
+  const seen = new Set<string>();
+  const use = new Map<string, number>(wardrobe.map((p) => [p.id, 0]));
+  const coverage = SITUATIONS.map((situation) => {
+    const good = count(wardrobe, situation, base, pair);
+    for (const o of good) {
+      const k = outfitKey(o.pieces.map((p) => p.id));
+      if (seen.has(k)) continue;
+      seen.add(k);
+      for (const p of o.pieces) use.set(p.id, use.get(p.id)! + 1);
+    }
+    return { situation, count: good.length };
+  });
+  return { coverage, use };
 }
+export const coverage = (wardrobe: Piece[], base: Context = {}): Coverage[] => survey(wardrobe, base).coverage;
 
-export function findGaps(wardrobe: Piece[], base: Context = {}, limit = 8, now: Coverage[] = coverage(wardrobe, base)): Gap[] {
+type Scored = Gap & { value: number };
+
+export const findGaps = (wardrobe: Piece[], base: Context = {}, limit = 8, now: Coverage[] = coverage(wardrobe, base)): Gap[] =>
+  pickGaps(tryIdeas(wardrobe, base, now), limit);
+
+/** Rates every idea against the wardrobe. `part` of `parts` lets several workers share the list. */
+export function tryIdeas(wardrobe: Piece[], base: Context, now: Coverage[], part = 0, parts = 1): Scored[] {
   const pair = pairScorer(base.taste);
   const styles = base.styles?.length ? base.styles : undefined;
-  const scored: (Gap & { value: number })[] = [];
-  for (const it of IDEAS) {
+  const shared = new Map<Situation, Piece[][]>();
+  const scored: Scored[] = [];
+  for (const [i, it] of IDEAS.entries()) {
+    if (i % parts !== part) continue;
     if (styles && !it.styles.some((s) => styles.includes(s))) continue;
     const hex = it.hex ?? SWATCHES[it.color];
     const owned = wardrobe.some((p) => p.type === it.type && p.colors[0] && colorDistance(p.colors[0].hex, hex) < 0.13);
@@ -112,7 +146,7 @@ export function findGaps(wardrobe: Piece[], base: Context = {}, limit = 8, now: 
     const helps: Gap['helps'] = [];
     let value = 0;
     for (const { situation, count: before } of now) {
-      const fresh = count(plus, situation, base, pair, piece.id);
+      const fresh = count(plus, situation, base, pair, piece, shared);
       if (!fresh.length) continue;
       const after = before + fresh.length;
       helps.push({ situation, before, after });
@@ -131,7 +165,12 @@ export function findGaps(wardrobe: Piece[], base: Context = {}, limit = 8, now: 
       partners: [...partner].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([id]) => id),
     });
   }
-  scored.sort((a, b) => b.value - a.value || b.newOutfits - a.newOutfits);
+  return scored;
+}
+
+export function pickGaps(scored: Scored[], limit: number): Gap[] {
+  const order = new Map(IDEAS.map((it, i) => [it.name, i]));
+  scored.sort((a, b) => b.value - a.value || b.newOutfits - a.newOutfits || order.get(a.name)! - order.get(b.name)!);
   // Not three blue trousers in a row: at most two ideas per slot, one per type
   const perSlot = new Map<string, number>(), types = new Set<string>();
   const out: Gap[] = [];
@@ -144,20 +183,4 @@ export function findGaps(wardrobe: Piece[], base: Context = {}, limit = 8, now: 
     if (out.length === limit) break;
   }
   return out;
-}
-
-/** How many good outfits each piece takes part in, over all situations. Zero means it hangs around alone. */
-export function usefulness(wardrobe: Piece[], base: Context = {}): Map<string, number> {
-  const pair = pairScorer(base.taste);
-  const seen = new Set<string>();
-  const m = new Map<string, number>(wardrobe.map((p) => [p.id, 0]));
-  for (const s of SITUATIONS) {
-    for (const o of count(wardrobe, s, base, pair)) {
-      const k = o.pieces.map((p) => p.id).sort().join();
-      if (seen.has(k)) continue;
-      seen.add(k);
-      for (const p of o.pieces) m.set(p.id, m.get(p.id)! + 1);
-    }
-  }
-  return m;
 }
