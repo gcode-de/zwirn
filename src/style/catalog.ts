@@ -149,7 +149,11 @@ export interface Piece {
 }
 
 export const info = (p: { type: TypeId }): TypeInfo => TYPES[p.type];
-export const formalityOf = (p: Piece) => p.formality ?? (p.type === 'rock' && p.material === 'Denim' ? 2.2 : TYPES[p.type].formality);
+export const formalityOf = (p: Piece) => p.formality ?? (
+  p.type === 'rock' && p.material === 'Denim' ? 2.2
+  // Leather makes a trainer presentable, canvas and mesh keep it at the beach
+  : p.type === 'sneaker' ? (p.material === 'Leder' ? 2.7 : p.material === 'Wildleder' ? 2.5 : 2.1)
+  : TYPES[p.type].formality);
 export const warmthOf = (p: Piece) => p.warmth ?? (TYPES[p.type].warmth + (p.type === 'kleid' && ['Strick', 'Wolle', 'Merino'].includes(p.material) ? 1.2 : 0));
 /** Good enough underfoot for a hike */
 export const hikes = (p: Piece) => p.trail ?? (p.type === 'wanderschuhe' || p.type === 'boots');

@@ -5,7 +5,7 @@ import { coverage, findGaps, pickGaps, tryIdeas } from '../src/style/gaps.ts';
 import { addAccessories, coatFor, diverse, generate, GOOD, learnTaste, lineup, missingFor, rankPartners } from '../src/style/outfits.ts';
 import { scoreOutfit, warmthNeed, type Context } from '../src/style/score.ts';
 import { readFileSync } from 'node:fs';
-import { info, suits, TYPE_IDS, warmthOf } from '../src/style/catalog.ts';
+import { info, suits, TYPE_IDS, warmthOf, type Piece, type TypeId } from '../src/style/catalog.ts';
 import { planTrip, type Trip } from '../src/style/trip.ts';
 import { byId, hers, wardrobe } from './wardrobe.ts';
 
@@ -267,4 +267,33 @@ test('a kind of wardrobe only gets what belongs there', () => {
   const trip = planTrip(hers, { days: 4, tMin: 8, tMax: 15, rain: false, activities: { alltag: 4, ausgehen: 2 }, laundry: false, luggage: 'leicht', base: { styles: [...styles] } });
   assert.ok(trip.events.every((e) => e.outfit), trip.warnings.join());
   assert.ok(!trip.pieces.some((p) => p.type === 'kleid' || p.type === 'rock') || trip.essentials.some((e) => e.name === 'Strumpfhosen'));
+});
+
+test('going out is smart casual, a party asks for a collar and proper shoes', () => {
+  const add = (id: string, type: TypeId, hex: string, material: string): Piece => ({ id, type, colors: [{ hex, share: 1 }], pattern: 'uni', fit: 'normal', material });
+  const all = [...wardrobe, add('stoff', 'sneaker', '#4d5468', 'Baumwolle'), add('regen', 'regenjacke', '#1c1c1e', 'Synthetik'), add('hose', 'stoffhose', '#364058', 'Wolle'), add('mantel', 'mantel', '#1e2538', 'Wolle')];
+  // Shirts are rarely worn and need ironing, and still belong at a party
+  const base: Context = { styles: [...styles], inside: true, noIron: true, prefs: { hemd: 'selten', tshirt: 'gern' } };
+  const list = (occasion: 'ausgehen' | 'feier', x: Partial<Context>) => {
+    const ctx = { ...base, occasion, ...x };
+    return lineup(generate(all, { ctx, minScore: 40 }), 12).map((o) => addAccessories(o, all, ctx));
+  };
+  for (const x of [{ tMin: 1, tMax: 6 }, { tMin: 6, tMax: 12, rain: true }, { tMin: 16, tMax: 26 }]) {
+    const party = list('feier', x), out = list('ausgehen', x);
+    assert.ok(party.length >= 3 && out.length === 12);
+    for (const o of party) {
+      assert.ok(!typesOf(o).some((t) => ['tshirt', 'longsleeve', 'sneaker', 'jeans', 'regenjacke', 'hoodie'].includes(t)), typesOf(o).join());
+      assert.ok(typesOf(o).some((t) => ['hemd', 'polo', 'pullover'].includes(t)));
+    }
+    assert.ok(typesOf(party[0]).includes('hemd') && party[0].score >= 80, `${typesOf(party[0]).join()} ${party[0].score}`);
+    assert.ok(out.every((o) => !o.pieces.some((p) => ['stoff', 'regen', 't-print'].includes(p.id))));
+    assert.ok(out.some((o) => typesOf(o).includes('hemd')) && out.some((o) => typesOf(o).includes('polo')) && out.some((o) => typesOf(o).includes('tshirt')));
+  }
+  const wet: Context = { ...base, occasion: 'ausgehen', tMin: 6, tMax: 12, rain: true };
+  assert.equal(coatFor(byId('polo-navy', 'chino-beige', 'derby-braun'), all.filter((p) => p.type !== 'winterjacke'), wet).lacks, 'schirm');
+  // Canvas shoes stay fine for every day, and a small wardrobe still gets something for the party
+  assert.ok(generate(all, { ctx: { ...base, occasion: 'alltag' }, minScore: 70 }).some((o) => o.pieces.some((p) => p.id === 'stoff')));
+  assert.ok(generate(byId('t-navy', 'jeans-dunkel', 'sneaker-weiss'), { ctx: { ...base, occasion: 'feier' } }).length);
+  const suit = [add('s', 'sakko', '#1e2538', 'Wolle'), add('h', 'stoffhose', '#1e2538', 'Wolle')];
+  assert.ok(scoreOutfit([...suit, ...byId('hemd-hellblau', 'derby-braun')], { occasion: 'feier' }).reasons.some((r) => r.good && /Anzug/.test(r.text)));
 });

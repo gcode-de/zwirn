@@ -1,6 +1,6 @@
 // Builds outfits from a wardrobe: enumerate, score, then pick a varied top list.
 import { info, rainproof, warmthOf, type Piece, type Slot, type TypeId } from './catalog.ts';
-import { belongs, ceiling, geared, isInside, madeFor, pairScorer, quickScore, scoreOutfit, warmthNeed, type Context, type PairFn, type Reason } from './score.ts';
+import { belongs, ceiling, geared, isInside, madeFor, pairScorer, quickScore, scoreOutfit, shortOf, warmthNeed, type Context, type PairFn, type Reason } from './score.ts';
 
 export interface Outfit { pieces: Piece[]; score: number; reasons: Reason[] }
 
@@ -47,7 +47,10 @@ function slots(wardrobe: Piece[], ctx: Context, fixed: string[]) {
     if (locked.length) return locked;
     // Whoever owns hiking boots wants them on for the hike
     const gear = slot === 'shoes' ? s.shoes.filter((p) => geared(ctx.occasion, p)) : [];
-    return gear.length ? gear : s[slot];
+    if (gear.length) return gear;
+    // Smart enough goes first. Without it a layer is left out, while trousers, shoes and tops have to make do.
+    const smart = s[slot].filter((p) => !shortOf(ctx.occasion, p));
+    return smart.length || slot === 'mid' || slot === 'jacket' ? smart : s[slot];
   };
   return { must, core, pick };
 }
@@ -147,7 +150,7 @@ const lacking = (pieces: Piece[], ctx: Context) => {
 };
 
 /** The coat to grab on the way out, and what even the best one lacks. */
-export function coatFor(pieces: Piece[], wardrobe: Piece[], ctx: Context): { coat?: Piece; lacks?: 'warm' | 'dicht' } {
+export function coatFor(pieces: Piece[], wardrobe: Piece[], ctx: Context): { coat?: Piece; lacks?: 'warm' | 'dicht' | 'schirm' } {
   if (!isInside(ctx) || ctx.occasion === 'zuhause' || (ctx.tMax ?? ctx.tMin) === undefined) return {};
   const gap = lacking(pieces, ctx);
   if (gap < 1.3 && !ctx.rain) return {};
@@ -155,10 +158,10 @@ export function coatFor(pieces: Piece[], wardrobe: Piece[], ctx: Context): { coa
   const cost = (c: Piece) => {
     const off = gap - warmthOf(c);
     const look = pieces.reduce((a, p) => { const q = pair(c, p); return a + q.color * q.weight * 0.5 + q.rule * (q.rule < 0 ? 1.5 : 0.6); }, 0);
-    return (off > 0 ? off * 1.1 : -off * 0.7) - look + (ctx.rain && !rainproof(c) ? 2.5 : 0) + (ctx.prefs?.[c.type] === 'selten' ? 1.5 : 0) - (c.favorite ? 0.4 : 0);
+    return (off > 0 ? off * 1.1 : -off * 0.7) - look + (ctx.rain && !rainproof(c) ? 2.5 : 0) + shortOf(ctx.occasion, c) * 2 + (ctx.prefs?.[c.type] === 'selten' ? 1.5 : 0) - (c.favorite ? 0.4 : 0);
   };
   const coat = wardrobe.filter((p) => info(p).slot === 'coat' && allowed(p, ctx)).map((c) => ({ c, v: cost(c) })).sort((a, b) => a.v - b.v)[0]?.c;
-  return { coat, lacks: gap - (coat ? warmthOf(coat) : 0) > 2.4 ? 'warm' : ctx.rain && !(coat && rainproof(coat)) ? 'dicht' : undefined };
+  return { coat, lacks: gap - (coat ? warmthOf(coat) : 0) > 2.4 ? 'warm' : ctx.rain && !(coat && rainproof(coat)) ? (ctx.occasion && !belongs(ctx.occasion, { type: 'regenjacke' } as Piece) ? 'schirm' : 'dicht') : undefined };
 }
 
 /** Adds the coat for the way, sunglasses when it is warm and dry, and a fixed extra if asked for. */

@@ -3,7 +3,7 @@
 Digitaler Kleiderschrank für den eigenen Server. Fotos rein, Outfits raus.
 
 - **Aufnehmen:** Fotografieren, Stapel hochladen, Bild einfügen oder Shop-Link einwerfen. Freistellen und Erkennen laufen lokal auf dem Server, ohne Schlüssel und ohne Kosten.
-- **Heute:** Vorschläge nach Wetter und Anlass, mit Punktzahl und Begründung. Das Outfit passt fürs Zimmer, die Jacke für draußen kommt dazu. Was gestern getragen wurde, rutscht nach hinten.
+- **Heute:** Vorschläge nach Wetter und Anlass, mit Punktzahl und Begründung. Das Outfit passt fürs Zimmer, die Jacke für draußen kommt dazu. Was gestern getragen wurde, rutscht nach hinten. Jeder Anlass hat Mindestanforderungen an jedes einzelne Teil: „Ausgehen“ heißt Smart Casual, zur „Feier“ gibt es Hemd oder Polo, Sakko und richtige Schuhe, aber kein T-Shirt.
 - **Hose der Woche:** Wer eine Hose mehrere Tage trägt, merkt sie vor. Die ersten fünf Vorschläge bauen auf ihr auf, danach kommen andere.
 - **Wandern und Sport:** Mit Wanderschuhen, Boots oder jedem Schuh, der „Taugt zum Wandern“ trägt. Sneaker nur, wenn nichts anderes da ist. Merino und Funktionsstoff haben Vorrang vor Baumwolle. Ausgeleierte Teile lassen sich für Sport, Wandern und Zuhause reservieren.
 - **Für mehrere Personen:** Einladen per Link, jeder mit eigenem Schrank. Damenmode, Herrenmode oder beides, auch Kleider und Röcke.

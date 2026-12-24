@@ -1,5 +1,5 @@
 // Scores an outfit from 0 to 100 and says why, in words a person would use.
-import { formalityOf, hikes, info, kind, needsIron, performs, rainproof, TYPE_IDS, TYPES, warmthOf, type Piece, type Fashion, type StyleTag, type TypeId } from './catalog.ts';
+import { formalityOf, hikes, info, kind, needsIron, performs, rainproof, TYPE_IDS, TYPES, warmthOf, type Piece, type Fashion, type Slot, type StyleTag, type TypeId } from './catalog.ts';
 import { colorDistance, colorName, hueDistance, isNeutral, lch, type ColorName } from './color.ts';
 
 export interface Reason { good: boolean; text: string; weight: number }
@@ -15,18 +15,25 @@ export interface Occasion {
   avoid?: TypeId[];
   /** The shoes made for it */
   gear?: TypeId;
+  /** How smart each piece has to be on its own: a blazer does not make up for beach shoes */
+  floor?: Partial<Record<Slot, number>>;
+  /** How much "rarely worn" and "needs ironing" still count for smart pieces, 0 to 1 */
+  effort?: number;
 }
 
 export const OCCASIONS: Record<OccasionId, Occasion> = {
   alltag: { label: 'Alltag', min: 1.7, max: 3.3, avoid: ['sportshorts', 'badehose', 'badeanzug', 'wanderschuhe'] },
-  arbeit: { label: 'Arbeit', min: 2.4, max: 3.9, avoid: ['tanktop', 'hoodie', 'leggings', 'badeanzug', 'jogginghose', 'sportshorts', 'badehose', 'shorts', 'jeansshorts', 'sandalen', 'laufschuhe', 'wanderschuhe', 'cap'] },
-  ausgehen: { label: 'Ausgehen', min: 2.4, max: 3.8, avoid: ['tanktop', 'leggings', 'badeanzug', 'jogginghose', 'sportshorts', 'badehose', 'laufschuhe', 'wanderschuhe', 'sandalen'] },
-  feier: { label: 'Feier', min: 3.3, max: 5, avoid: ['tanktop', 'leggings', 'badeanzug', 'hoodie', 'sweatshirt', 'jogginghose', 'sportshorts', 'badehose', 'shorts', 'jeansshorts', 'laufschuhe', 'wanderschuhe', 'sandalen', 'cap', 'regenjacke'] },
+  arbeit: { label: 'Arbeit', min: 2.4, max: 3.9, avoid: ['tanktop', 'hoodie', 'leggings', 'badeanzug', 'jogginghose', 'sportshorts', 'badehose', 'shorts', 'jeansshorts', 'sandalen', 'laufschuhe', 'wanderschuhe', 'cap'], floor: { top: 1.9, shoes: 2.3 } },
+  ausgehen: { label: 'Ausgehen', min: 2.4, max: 3.8, avoid: ['tanktop', 'leggings', 'badeanzug', 'jogginghose', 'sportshorts', 'badehose', 'laufschuhe', 'wanderschuhe', 'sandalen', 'hoodie', 'fleecejacke', 'regenjacke', 'jeansshorts', 'cap'], floor: { top: 2, mid: 2, jacket: 2, coat: 2, bottom: 2.2, shoes: 2.4 }, effort: 0.25 },
+  feier: { label: 'Feier', min: 3.3, max: 5, avoid: ['tanktop', 'leggings', 'badeanzug', 'hoodie', 'sweatshirt', 'jogginghose', 'sportshorts', 'badehose', 'shorts', 'jeansshorts', 'laufschuhe', 'wanderschuhe', 'sandalen', 'cap', 'regenjacke', 'fleecejacke', 'jeansjacke', 'steppweste'], floor: { top: 2.7, mid: 2.9, jacket: 3.3, coat: 3, dress: 2.8, bottom: 2.9, shoes: 3.1 }, effort: 0 },
   sport: { label: 'Sport', min: 1, max: 1.8, types: ['laufschuhe', 'sportshorts', 'jogginghose', 'leggings', 'traegertop', 'tshirt', 'tanktop', 'longsleeve', 'hoodie', 'sweatshirt', 'fleecejacke', 'regenjacke', 'cap', 'tasche', 'sneaker'], gear: 'laufschuhe' },
   strand: { label: 'Strand', min: 1, max: 2.6, types: ['badehose', 'badeanzug', 'kleid', 'rock', 'traegertop', 'sportshorts', 'shorts', 'jeansshorts', 'tshirt', 'tanktop', 'kurzarmhemd', 'polo', 'hoodie', 'sweatshirt', 'sandalen', 'sneaker', 'loafer', 'sonnenbrille', 'cap', 'hut', 'tasche', 'overshirt'] },
   wandern: { label: 'Wandern', min: 1, max: 2.2, types: ['wanderschuhe', 'boots', 'laufschuhe', 'sneaker', 'tshirt', 'longsleeve', 'tanktop', 'polo', 'hoodie', 'sweatshirt', 'pullover', 'fleecejacke', 'regenjacke', 'winterjacke', 'uebergangsjacke', 'bomberjacke', 'steppweste', 'shorts', 'sportshorts', 'jogginghose', 'leggings', 'traegertop', 'chino', 'jeans', 'cap', 'muetze', 'sonnenbrille'], gear: 'wanderschuhe' },
   zuhause: { label: 'Zuhause', min: 1, max: 2.4, avoid: ['badehose', 'badeanzug', 'pumps'] },
 };
+
+/** How far a piece falls short of what the occasion asks of it. */
+export const shortOf = (o: OccasionId | undefined, p: Piece) => Math.max(0, ((o && OCCASIONS[o].floor?.[info(p).slot]) ?? 0) - formalityOf(p));
 
 export interface Context {
   occasion?: OccasionId;
@@ -53,6 +60,8 @@ export type Prefs = Partial<Record<TypeId, Pref>>;
 const ROOM = 20.5;
 /** Where sweat and wear do not matter */
 const ACTIVE: OccasionId[] = ['sport', 'wandern', 'zuhause'];
+/** Short trousers are no answer to the heat here */
+const DRESSY: OccasionId[] = ['arbeit', 'ausgehen', 'feier'];
 const OUTDOORS: OccasionId[] = ['sport', 'strand', 'wandern'];
 export const isInside = (ctx: Context) => !!ctx.inside && !OUTDOORS.includes(ctx.occasion ?? 'alltag');
 
@@ -92,6 +101,10 @@ function neutralPair(a: ColorName, b: ColorName): [number, string?] {
 const isDenim = (p: Piece) => p.material === 'Denim' || p.type === 'jeans' || p.type === 'jeansjacke' || p.type === 'jeansshorts';
 const mainHex = (p: Piece) => p.colors[0]?.hex ?? '#8d9094';
 
+/** Jacket and trousers cut from the same cloth */
+export const isSuit = (a: Piece, b: Piece): boolean =>
+  kind(a) === 'sakko' ? b.type === 'stoffhose' && a.material === b.material && a.pattern === b.pattern && colorDistance(mainHex(a), mainHex(b)) < 0.03 : kind(b) === 'sakko' && isSuit(b, a);
+
 export function colorPair(a: Piece, b: Piece): [number, string?] {
   const ha = mainHex(a), hb = mainHex(b);
   const na = colorName(ha), nb = colorName(hb);
@@ -112,6 +125,7 @@ export function colorPair(a: Piece, b: Piece): [number, string?] {
     return [0.5];
   }
 
+  if (isSuit(a, b)) return [0.95, 'Sakko und Hose bilden einen Anzug'];
   const neutralA = isNeutral(ha), neutralB = isNeutral(hb);
   if (na === nb) {
     if (na === 'schwarz') return [0.55, 'Ganz in Schwarz wirkt entschieden'];
@@ -434,7 +448,7 @@ function legs(bottom: Piece | undefined, shoes: Piece | undefined, ctx: Context,
     if (tMax < 4) add(-0.08 * (4 - tMax), 'Auch mit Strumpfhose wird das kalt an den Beinen');
     else if (tMax < 17) add(-0.01, 'Dazu gehört eine Strumpfhose');
   } else if (bottom && warmthOf(bottom) < 1.5 && tMax < 21) add(-0.25 * (21 - tMax), 'Für kurze Hosen ist es zu kalt');
-  if (bottom && info(bottom).slot === 'bottom' && warmthOf(bottom) >= 2 && tMax >= 28) add(-0.12 * (tMax - 26), 'Bei der Hitze wäre eine kurze Hose angenehmer');
+  if (bottom && info(bottom).slot === 'bottom' && warmthOf(bottom) >= 2 && tMax >= 28 && !DRESSY.includes(ctx.occasion ?? 'alltag')) add(-0.12 * (tMax - 26), 'Bei der Hitze wäre eine kurze Hose angenehmer');
   if (shoes && warmthOf(shoes) < 1 && tMax < 20) add(-1, 'Für offene Schuhe ist es zu kalt');
   else if (shoes && warmthOf(shoes) < 1.35 && tMax < 6) add(-0.4, 'In den Schuhen bekommst du kalte Füße');
   if (shoes && warmthOf(shoes) >= 3 && ctx.occasion !== 'wandern' && tMax >= 25) add(-0.9, 'Die Schuhe sind für die Wärme zu schwer');
@@ -504,6 +518,34 @@ export function ceiling(pieces: Piece[], half: 'upper' | 'lower', ctx: Context, 
     else legs(pieces[0], pieces[1], ctx, tMax - Math.max(0, (ctx.feel ?? 0) - 4), add);
   }
   return curve(sum + 1e-9);
+}
+
+/**
+ * Smart casual for going out, one step smarter for a party. What the style guides agree on:
+ * the collar and the shoes decide, a T-shirt needs a layer on top, trainers are clean leather or stay at home.
+ * Only ever subtracts, so `ceiling` stays an upper bound.
+ */
+function dressCode(main: Piece[], ctx: Context, explain: boolean, add: (d: number, text?: string | false) => void, praise: (text: string) => void) {
+  const party = ctx.occasion === 'feier';
+  const find = (slot: Slot) => main.find((p) => info(p).slot === slot);
+  const top = find('top'), mid = find('mid'), jacket = find('jacket'), bottom = find('bottom'), shoes = find('shoes');
+  const shirt = top && kind(top) === 'hemd';
+  if (shirt) praise(party ? `${info(top).label} ist für eine Feier die sichere Wahl` : `${info(top).label} macht den Abend etwas schicker`);
+  else if (party) {
+    if (top?.type === 'polo') add(-0.45, explain && 'Ein Hemd wäre noch festlicher als das Polo');
+    if (!top && mid) add(-0.7, explain && 'Unter den Pullover gehört hier ein Hemd');
+  } else if (top?.type === 'polo') praise('Der Kragen macht den Look ausgehfein');
+  else if (top && ['tshirt', 'longsleeve'].includes(top.type)) add(jacket || mid ? -0.2 : -0.6, explain && !jacket && !mid && 'Ein T-Shirt ohne etwas darüber ist zum Ausgehen eher schlicht');
+  if (top && ['print', 'gemustert'].includes(top.pattern)) add(-0.5, explain && 'Ein auffälliges Muster nimmt dem Look die Eleganz');
+  if (party && (top || mid) && top?.type !== 'bluse' && top?.type !== 'traegertop' && (!jacket || kind(jacket) !== 'sakko') && (ctx.tMax ?? 15) < 26) add(-0.45, explain && 'Mit Sakko wäre es festlicher');
+  if (jacket && bottom && kind(jacket) === 'sakko' && formalityOf(jacket) >= 4.3 && !isSuit(jacket, bottom)) add(-0.3, explain && 'Ein Anzugsakko wirkt mit der passenden Hose am besten');
+  if (!party && bottom?.type === 'shorts') add(-0.4, explain && 'Eine lange Hose wirkt am Abend besser');
+  if (shoes) {
+    const f = formalityOf(shoes);
+    if (jacket && formalityOf(jacket) >= 4.3 && f < 2.9) add(-0.35, explain && 'Zum Anzug passen elegantere Schuhe');
+    if (f >= 3.3) praise(`${info(shoes).label} heben das ganze Outfit`);
+    else if (!party) add((f - 3.3) * 0.3);
+  }
 }
 
 function rate(pieces: Piece[], ctx: Context, pair: PairFn, explain: boolean, min: number): Scored {
@@ -596,6 +638,11 @@ function rate(pieces: Piece[], ctx: Context, pair: PairFn, explain: boolean, min
     else if (avg > o.max) add(-(avg - o.max) * 1.4, explain && `Zu schick für „${o.label}“`);
     else if (!wrong.length) add(0.2, explain && !main.some((p) => geared(ctx.occasion, p) === 2) && `Passt zu „${o.label}“`);
     const shoes = main.find((p) => info(p).slot === 'shoes');
+    for (const p of main) {
+      const short = shortOf(ctx.occasion, p);
+      if (short > 0 && !wrong.includes(p)) add(-0.4 - short, explain && `${info(p).label}: zu leger für „${o.label}“`);
+    }
+    if (ctx.occasion === 'ausgehen' || ctx.occasion === 'feier') dressCode(main, ctx, explain, add, (text) => explain && reasons.push({ good: true, text, weight: 1 }));
     if (o.gear && shoes) {
       const fit = geared(ctx.occasion, shoes);
       if (fit === 2 || shoes.type === 'boots') { if (explain && fit) reasons.push({ good: true, text: fit === 2 ? `${info(shoes).label} sind genau dafür gemacht` : 'Boots geben dir unterwegs Halt', weight: 1 }); }
@@ -618,11 +665,14 @@ function rate(pieces: Piece[], ctx: Context, pair: PairFn, explain: boolean, min
 
   // What the wearer likes and avoids
   let liked: Piece | undefined;
+  const effort = (ctx.occasion && OCCASIONS[ctx.occasion].effort) ?? 1;
   for (const p of main) {
     const pref = ctx.prefs?.[p.type];
-    if (pref === 'selten' || pref === 'nie') add(-0.7, explain && `${info(p).plural} trägst du lieber selten`);
+    // Who rarely wears shirts still wants one for the party
+    const w = pref !== 'nie' && (kind(p) === 'hemd' || formalityOf(p) >= 3.3) ? effort : 1;
+    if (pref === 'selten' || pref === 'nie') add(-0.7 * w, explain && w === 1 && `${info(p).plural} trägst du lieber selten`);
     else if (pref === 'gern' || p.favorite) liked ??= p;
-    if (ctx.noIron && needsIron(p)) add(-0.7, explain && `${info(p).label} muss erst gebügelt werden`);
+    if (ctx.noIron && needsIron(p)) add(-0.7 * w, explain && w === 1 && `${info(p).label} muss erst gebügelt werden`);
   }
   if (liked) add(0.2, explain && (liked.favorite ? 'Ein Lieblingsteil ist dabei' : `${info(liked).plural} trägst du gern`));
 

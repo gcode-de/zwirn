@@ -14,6 +14,7 @@ export const SITUATIONS: Situation[] = [
   { id: 'regen', label: 'Regentag bei 11°', ctx: { occasion: 'alltag', tMin: 7, tMax: 12, rain: true } },
   { id: 'arbeit', label: 'Büro bei 12°', ctx: { occasion: 'arbeit', tMin: 7, tMax: 14 } },
   { id: 'winter', label: 'Wintertag bei 1°', ctx: { occasion: 'alltag', tMin: -2, tMax: 3 } },
+  { id: 'feier', label: 'Feier am Abend', ctx: { occasion: 'feier', tMin: 6, tMax: 14 } },
   { id: 'winter-schick', label: 'Schicker Winterabend', ctx: { occasion: 'ausgehen', tMin: -1, tMax: 4 } },
 ];
 

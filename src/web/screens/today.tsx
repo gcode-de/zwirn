@@ -130,7 +130,7 @@ export function Today() {
           {o && <>
             <Score value={o.score} />
             <Reasons list={o.reasons} />
-            {(coat || lacks) && <p className="hint">{coat && `Für draußen drüber: ${coat.attrs.name}. `}{lacks && (lacks === 'warm' ? 'Eine wärmere Jacke fehlt dir noch.' : 'Eine wasserdichte Jacke fehlt dir noch.')}</p>}
+            {(coat || lacks) && <p className="hint">{coat && `Für draußen drüber: ${coat.attrs.name}. `}{lacks && (lacks === 'warm' ? 'Eine wärmere Jacke fehlt dir noch.' : lacks === 'schirm' ? 'Nimm einen Schirm mit, eine Regenjacke wäre hier zu sportlich.' : 'Eine wasserdichte Jacke fehlt dir noch.')}</p>}
             {why && <Why items={why} onDone={() => setWhy(undefined)} />}
             <div className="actions actions-stick actions-today">
               <Button kind="primary" icon={<Check />} aria-pressed={!!isWorn} onClick={() => { void wearToday(isWorn ? [] : ids); if (!isWorn) toast('Für heute eingetragen'); }}>{isWorn ? 'Heute getragen' : 'Das ziehe ich an'}</Button>
